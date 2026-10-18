@@ -282,6 +282,12 @@
 			outline: 0;
 			text-shadow: 0 0 4px rgb(219 145 39 / 55%);
 		}
+
+		& .litm--journey-move[aria-disabled="true"] {
+			opacity: 0.45;
+			cursor: default;
+			text-shadow: none;
+		}
 	}
 
 	& .litm--journey-effect-buttons {

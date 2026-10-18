@@ -88,9 +88,11 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 	}
 
 	get #storyRef() {
-		return this.actor.isToken && !this.token?.actorLink
-			? this.token.uuid
-			: this.actor.id;
+		return this.actor.uuid;
+	}
+
+	get #isUnlinkedToken() {
+		return this.actor.isToken && !this.token?.actorLink;
 	}
 
 	get #storyRefs() {
@@ -1611,6 +1613,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 	}
 
 	async #moveToStory() {
+		if (this.#isUnlinkedToken) return;
 		const ref = this.#storyRef;
 		const config = SharedStorage.readStoryConfig() || {
 			actors: [],
@@ -1630,11 +1633,17 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 	#syncStoryActorButton = () => {
 		const button = this.element?.querySelector('[data-click="move-to-story"]');
 		if (!button) return;
+		const unavailable = this.#isUnlinkedToken;
 		const config = SharedStorage.readStoryConfig() || { actors: [] };
 		const active = this.#isStoryActor(config.actors);
 		const label = t(
-			active ? "Litm.ui.remove-from-story" : "Litm.ui.move-to-story",
+			unavailable
+				? "Litm.ui.story-actor-unlinked-token"
+				: active
+					? "Litm.ui.remove-from-story"
+					: "Litm.ui.move-to-story",
 		);
+		button.setAttribute("aria-disabled", String(unavailable));
 		button.classList.toggle("active", active);
 		button.setAttribute("aria-pressed", String(active));
 		button.setAttribute("aria-label", label);

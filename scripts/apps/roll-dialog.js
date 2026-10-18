@@ -732,7 +732,8 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				/* no-op */
 			}
 		}
-		return actor;
+		if (actor?.documentName === "Token") return actor.actor ?? null;
+		return actor?.documentName === "Actor" ? actor : null;
 	}
 
 	/** Find a tag on a linked world Story Theme by its roll-selection ref. */

@@ -738,6 +738,7 @@
 			"modifier": "Modifier",
 			"moments-of-fulfillment": "Moments Of Fulfillment",
 			"move-to-story": "Add Challenge to Story Actors",
+			"story-actor-unlinked-token": "Only the original actor can be added to Story Actors. For unlinked copies, use the token HUD.",
 			"remove-from-story": "Remove Challenge from Story Actors",
 			"no-available-actors": "No available actors",
 			"name-category": "Give it a type",
