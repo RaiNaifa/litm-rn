@@ -210,7 +210,11 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 
 		context.system.members = (context.system.members ?? []).map((m) => {
 			const actor = game.actors?.get(m.actorId);
-			return { ...m, img: actor?.img ?? CONST.DEFAULT_TOKEN };
+			return {
+				...m,
+				name: actor?.name ?? m.name,
+				img: actor?.img ?? CONST.DEFAULT_TOKEN,
+			};
 		});
 
 		return context;
