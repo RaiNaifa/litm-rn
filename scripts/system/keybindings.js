@@ -1,10 +1,12 @@
 import { ReferenceHandbook } from "../apps/reference-handbook.js";
 import { localize as t } from "../utils.js";
 import { registerPrivateCreationKeybinding } from "./private-creation.js";
+import { registerTagFormattingKeybindings } from "../prosemirror/litm-tag-formatting.js";
 
 export class KeyBindings {
 	static register() {
 		registerPrivateCreationKeybinding();
+		registerTagFormattingKeybindings();
 		game.keybindings.register("litm-rn", "openReferenceHandbook", {
 			name: t("Litm.reference.open-keybinding"),
 			hint: t("Litm.reference.open-keybinding-hint"),

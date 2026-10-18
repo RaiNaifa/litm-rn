@@ -13,15 +13,15 @@ const ENGLISH_JOURNAL_CONTENT = /* html */ `
 	<h2>Enrichers</h2>
 	<p>Enrichers turn special text notation into a styled and, in many cases, draggable element. They work in almost every rich-text field, including journals, chat messages, and text fields on sheets. Enclose an entry from the “Notation” column in square brackets. The active result is shown on the right.</p>
 	<table>
-		<thead><tr><th>Element</th><th>Notation</th><th>Result</th></tr></thead>
+		<thead><tr><th>Element</th><th>Notation</th><th>Hotkey</th><th>Result</th></tr></thead>
 		<tbody>
-			<tr><td>Tag</td><td><code>&#64;t Keen eyes</code><br><code>&#64;tag Keen eyes</code><br><code>Keen eyes</code></td><td>[&#64;t Keen eyes]</td></tr>
-			<tr><td>Weakness tag</td><td><code>&#64;tw Afraid of fire</code></td><td>[&#64;tw Afraid of fire]</td></tr>
-			<tr><td>Status</td><td><code>&#64;s Wounded-2</code><br><code>&#64;status Wounded-2</code><br><code>Wounded-2</code></td><td>[&#64;s Wounded-2]</td></tr>
-			<tr><td>Limit</td><td><code>&#64;l Attention:4</code><br><code>&#64;limit Attention:4</code><br><code>&#64;lx Attention</code><br><code>&#64;ln Attention</code><br><code>-Attention:4</code></td><td>[&#64;l Attention:4] [&#64;lx Attention] [&#64;ln Attention]</td></tr>
-			<tr><td>Might with a scale</td><td><code>&#64;m Ancient magic-5</code></td><td>[&#64;m Ancient magic-5]</td></tr>
-			<tr><td>Might by category</td><td><code>&#64;o Origin</code><br><code>&#64;a Adventure</code><br><code>&#64;g Greatness</code></td><td>[&#64;o Origin] [&#64;a Adventure] [&#64;g Greatness]</td></tr>
-			<tr><td>Special</td><td><code>&#64;sp Name: Description</code><br><code>&#64;special Name: Description</code></td><td>[&#64;sp Name: Description]</td></tr>
+			<tr><td>Tag</td><td><code>&#64;t Keen eyes</code><br><code>&#64;tag Keen eyes</code><br><code>Keen eyes</code></td><td>Alt+T</td><td>[&#64;t Keen eyes]</td></tr>
+			<tr><td>Weakness tag</td><td><code>&#64;tw Afraid of fire</code></td><td>Alt+W</td><td>[&#64;tw Afraid of fire]</td></tr>
+			<tr><td>Status</td><td><code>&#64;s Wounded-2</code><br><code>&#64;status Wounded-2</code><br><code>Wounded-2</code></td><td>Alt+S</td><td>[&#64;s Wounded-2]</td></tr>
+			<tr><td>Limit</td><td><code>&#64;l Attention:4</code><br><code>&#64;limit Attention:4</code><br><code>&#64;lx Attention</code><br><code>&#64;ln Attention</code><br><code>-Attention:4</code></td><td>Alt+L</td><td>[&#64;l Attention:4] [&#64;lx Attention] [&#64;ln Attention]</td></tr>
+			<tr><td>Might with a scale</td><td><code>&#64;m Ancient magic-5</code></td><td>Alt+M</td><td>[&#64;m Ancient magic-5]</td></tr>
+			<tr><td>Might by category</td><td><code>&#64;o Origin</code><br><code>&#64;a Adventure</code><br><code>&#64;g Greatness</code></td><td>Alt+O<br>Alt+A<br>Alt+G</td><td>[&#64;o Origin] [&#64;a Adventure] [&#64;g Greatness]</td></tr>
+			<tr><td>Special</td><td><code>&#64;sp Name: Description</code><br><code>&#64;special Name: Description</code></td><td>—</td><td>[&#64;sp Name: Description]</td></tr>
 		</tbody>
 	</table>
 	<p>Short and long forms are equivalent, but the simplified tag notation that uses only square brackets without special symbols is not recommended. This notation may be removed in a future version.</p>
@@ -56,15 +56,15 @@ const RUSSIAN_JOURNAL_CONTENT = /* html */ `
 	<h2>Энричеры</h2>
 	<p>Энричеры превращают специальную текстовую запись в оформленный и, во многих случаях, перетаскиваемый элемент. Они работают почти во всех форматируемых текстовых полях, включая журналы, сообщения чата и текстовые поля листов. Записи из соответствующей колонки заключаются в квадратные скобки. Справа показан действующий результат.</p>
 	<table>
-		<thead><tr><th>Элемент</th><th>Запись</th><th>Результат</th></tr></thead>
+		<thead><tr><th>Элемент</th><th>Запись</th><th>Хоткей</th><th>Результат</th></tr></thead>
 		<tbody>
-			<tr><td>Тег</td><td><code>&#64;t Keen eyes</code><br><code>&#64;tag Keen eyes</code><br><code>Keen eyes</code></td><td>[&#64;t Keen eyes]</td></tr>
-			<tr><td>Тег слабости</td><td><code>&#64;tw Afraid of fire</code></td><td>[&#64;tw Afraid of fire]</td></tr>
-			<tr><td>Статус</td><td><code>&#64;s Wounded-2</code><br><code>&#64;status Wounded-2</code><br><code>Wounded-2</code></td><td>[&#64;s Wounded-2]</td></tr>
-			<tr><td>Лимит</td><td><code>&#64;l Attention:4</code><br><code>&#64;limit Attention:4</code><br><code>&#64;lx Attention</code><br><code>&#64;ln Attention</code><br><code>-Attention:4</code></td><td>[&#64;l Attention:4] [&#64;lx Attention] [&#64;ln Attention]</td></tr>
-			<tr><td>Могущество (масштабируемое)</td><td><code>&#64;m Ancient magic-5</code></td><td>[&#64;m Ancient magic-5]</td></tr>
-			<tr><td>Могущество (по категории)</td><td><code>&#64;o Origin</code><br><code>&#64;a Adventure</code><br><code>&#64;g Greatness</code></td><td>[&#64;o Origin] [&#64;a Adventure] [&#64;g Greatness]</td></tr>
-			<tr><td>Особенность</td><td><code>&#64;sp Name: Description</code><br><code>&#64;special Name: Description</code></td><td>[&#64;sp Name: Description]</td></tr>
+			<tr><td>Тег</td><td><code>&#64;t Keen eyes</code><br><code>&#64;tag Keen eyes</code><br><code>Keen eyes</code></td><td>Alt+T</td><td>[&#64;t Keen eyes]</td></tr>
+			<tr><td>Тег слабости</td><td><code>&#64;tw Afraid of fire</code></td><td>Alt+W</td><td>[&#64;tw Afraid of fire]</td></tr>
+			<tr><td>Статус</td><td><code>&#64;s Wounded-2</code><br><code>&#64;status Wounded-2</code><br><code>Wounded-2</code></td><td>Alt+S</td><td>[&#64;s Wounded-2]</td></tr>
+			<tr><td>Лимит</td><td><code>&#64;l Attention:4</code><br><code>&#64;limit Attention:4</code><br><code>&#64;lx Attention</code><br><code>&#64;ln Attention</code><br><code>-Attention:4</code></td><td>Alt+L</td><td>[&#64;l Attention:4] [&#64;lx Attention] [&#64;ln Attention]</td></tr>
+			<tr><td>Могущество (масштабируемое)</td><td><code>&#64;m Ancient magic-5</code></td><td>Alt+M</td><td>[&#64;m Ancient magic-5]</td></tr>
+			<tr><td>Могущество (по категории)</td><td><code>&#64;o Origin</code><br><code>&#64;a Adventure</code><br><code>&#64;g Greatness</code></td><td>Alt+O<br>Alt+A<br>Alt+G</td><td>[&#64;o Origin] [&#64;a Adventure] [&#64;g Greatness]</td></tr>
+			<tr><td>Особенность</td><td><code>&#64;sp Name: Description</code><br><code>&#64;special Name: Description</code></td><td>—</td><td>[&#64;sp Name: Description]</td></tr>
 		</tbody>
 	</table>
 	<p>Короткие и длинные формы равнозначны, но рекомендуется не использовать упрощённый формат записи тегов только с квадратными скобками без специальных символов — в следующих версиях этот формат записи может быть удалён.</p>

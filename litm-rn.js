@@ -57,6 +57,7 @@ import { TropeData } from "./scripts/item/trope/trope-data.js";
 import { TropeSheet } from "./scripts/item/trope/trope-sheet.js";
 import { info, success } from "./scripts/logger.js";
 import { LitmDropPlugin } from "./scripts/prosemirror/litm-drop-plugin.js";
+import { registerTagFormatting } from "./scripts/prosemirror/litm-tag-formatting.js";
 import { LitmConfig } from "./scripts/system/config.js";
 import { EMBEDDED_ONLY } from "./scripts/system/constants.js";
 import { Enrichers } from "./scripts/system/enrichers.js";
@@ -887,6 +888,7 @@ Hooks.once("init", () => {
 	HandlebarsPartials.register();
 	ReferenceHandbook.registerHooks();
 	Enrichers.register();
+	registerTagFormatting();
 	Fonts.register();
 	KeyBindings.register();
 	LitmSettings.register();
