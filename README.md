@@ -1,5 +1,7 @@
 # Legend in the Mist (RN)
 
+![Tested with Foundry VTT v13 and v14](https://img.shields.io/badge/Foundry%20VTT-v13%20%7C%20v14-green)
+
 - [Official Legend in the Mist game by Son of Oak](https://sonofoak.com/pages/legend-in-the-mist)
 - [Official Legend in the Mist system for Foundry VTT](https://foundryvtt.com/packages/mist-engine-fvtt)
 - [Legend in the Mist: Unofficial](https://foundryvtt.com/packages/litmv2)
