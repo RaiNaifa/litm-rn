@@ -188,11 +188,15 @@
 				<input type="hidden" name="sacrificeStatusName" value="{{sacrifice.statusName}}">
 				{{/if}}
 
-				<label class="litm--sacrifice-field">
-					<span>{{localize "Litm.ui.sacrifice-achievement"}}</span>
-					<textarea name="sacrificeAchievement" data-sacrifice-input
-						placeholder="{{localize (concat 'Litm.ui.sacrifice-achievement-placeholder-' sacrifice.level)}}">{{sacrifice.achievement}}</textarea>
-				</label>
+				<div class="litm--sacrifice-achievement">
+					<label class="litm--sacrifice-field">
+						<span>{{localize "Litm.ui.sacrifice-achievement"}}</span>
+						<textarea name="sacrificeAchievement" data-sacrifice-input
+							placeholder="{{localize (concat 'Litm.ui.sacrifice-achievement-placeholder-' sacrifice.level)}}">{{sacrifice.achievement}}</textarea>
+					</label>
+					<div class="litm--sacrifice-achievement-preview" data-sacrifice-achievement-preview
+						tabindex="0" role="button" aria-label="{{localize 'Litm.ui.edit'}}: {{localize 'Litm.ui.sacrifice-achievement'}}" hidden></div>
+				</div>
 
 				{{#if sacrificeApproved}}
 				<div class="litm--sacrifice-state approved"><i class="fas fa-circle-check"></i>
@@ -210,8 +214,7 @@
 				<h3>{{localize "Litm.ui.sacrifice-outcomes-title"}}</h3>
 				<div class="litm--sacrifice-outcome">
 					<span class="litm--sacrifice-outcome-title">{{localize "Litm.ui.sacrifice-miracle-range"}}</span>
-					<p>{{localize "Litm.ui.sacrifice-outcome-miracle-description"}}
-						{{localize "Litm.ui.sacrifice-miracle-painful-note"}}</p>
+					<p>{{localize "Litm.ui.sacrifice-outcome-miracle-description"}}</p>
 				</div>
 				<div class="litm--sacrifice-outcome">
 					<span class="litm--sacrifice-outcome-title">{{localize "Litm.ui.sacrifice-fate-range"}}</span>

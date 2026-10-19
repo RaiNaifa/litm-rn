@@ -58,9 +58,12 @@ function insertIntoView(view, action) {
 	return true;
 }
 
-function insertIntoChat(event, action) {
+function insertIntoTextarea(event, action) {
 	const field = event.target;
-	if (!(field instanceof HTMLTextAreaElement) || field.id !== "chat-message") return false;
+	if (!(field instanceof HTMLTextAreaElement)) return false;
+	const isSacrificeAchievement = field.matches('textarea[name="sacrificeAchievement"][data-sacrifice-input]') &&
+		field.closest(".litm--roll");
+	if (field.id !== "chat-message" && !isSacrificeAchievement) return false;
 	const start = field.selectionStart;
 	const end = field.selectionEnd;
 	const result = formatSelectedText(action, field.value.slice(start, end), game.i18n.lang);
@@ -109,7 +112,7 @@ export function registerTagFormatting() {
 
 	document.addEventListener("keydown", (event) => {
 		const action = matchingAction(event);
-		if (action && insertIntoChat(event, action)) event.preventDefault();
+		if (action && insertIntoTextarea(event, action)) event.preventDefault();
 	}, { capture: true });
 }
 

@@ -447,6 +447,23 @@ body.theme-dark .litm.litm--roll {
 		min-width: 0;
 	}
 
+	& .litm--sacrifice-achievement-preview {
+		min-height: 100px;
+		padding: 0.5em;
+		border: 1px solid color-mix(in srgb, var(--litm-roll-highlight-border) 40%, transparent);
+		border-radius: 4px;
+		background: rgb(15 12 12 / 58%);
+		color: var(--litm-color-text-accent-creme);
+		font-family: var(--litm-font-text);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		cursor: text;
+	}
+
+	& .litm--sacrifice-achievement-preview[hidden] {
+		display: none;
+	}
+
 	& .litm--sacrifice-field {
 		display: flex;
 		flex-direction: column;

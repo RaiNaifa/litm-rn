@@ -21,3 +21,6 @@ Legend in the Mist and related game content and trademarks belong to their
 respective rights holders. No endorsement by those rights holders is implied,
 and the MIT License does not grant rights to their names, game content,
 artwork, or trademarks.
+
+Legend in the Mist and related game content © Son of Oak Game Studio.
+All rights reserved. https://sonofoak.com/

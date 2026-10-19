@@ -199,6 +199,9 @@ export class LitmRoll extends foundry.dice.Roll {
 			sacrifice: this.litm.sacrifice
 				? {
 						...this.litm.sacrifice,
+						achievementHTML: this.litm.sacrifice.achievement?.trim()
+							? await enrichRote(this.litm.sacrifice.achievement)
+							: "",
 						levelLabel: t(`Litm.ui.sacrifice-${this.litm.sacrifice.level}`),
 						themeName: (() => {
 							const theme = this.actor.system.themes?.find(

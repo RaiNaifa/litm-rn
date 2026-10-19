@@ -490,6 +490,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	_tooltipEl = null;
 	_roteTooltipEls = [];
 	_sacrificeSyncTimeout = null;
+	_sacrificeAchievementEditing = false;
 	_storyTagsHookId = null;
 	_subtab = ""; // "" | "sacrifice" | "reaction"
 	_sacrifice = {
@@ -2259,6 +2260,31 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				);
 			}
 		});
+		const achievementField = form.querySelector('textarea[name="sacrificeAchievement"]');
+		const achievementPreview = form.querySelector("[data-sacrifice-achievement-preview]");
+		if (achievementField && achievementPreview) {
+			achievementField.addEventListener("focus", () => {
+				this._sacrificeAchievementEditing = true;
+			});
+			achievementField.addEventListener("blur", () => {
+				this._sacrificeAchievementEditing = false;
+				void this.#showSacrificeAchievementPreview(achievementField, achievementPreview);
+			});
+			const editAchievement = () => {
+				achievementField.hidden = false;
+				achievementPreview.hidden = true;
+				achievementField.focus();
+			};
+			achievementPreview.addEventListener("click", editAchievement);
+			achievementPreview.addEventListener("keydown", (event) => {
+				if (event.key !== "Enter" && event.key !== " ") return;
+				event.preventDefault();
+				editAchievement();
+			});
+			if (!this._sacrificeAchievementEditing) {
+				void this.#showSacrificeAchievementPreview(achievementField, achievementPreview);
+			}
+		}
 
 		form.querySelectorAll("[data-source-tab]").forEach((el) => {
 			el.addEventListener("click", (event) => {
@@ -3314,6 +3340,24 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			this._sacrifice.state = "changed";
 		}
 		return previous !== current;
+	}
+
+	/** Show enriched achievement text after editing, keeping the textarea as the form value. */
+	async #showSacrificeAchievementPreview(field, preview) {
+		const value = field.value.trim();
+		if (!value) {
+			field.hidden = false;
+			preview.hidden = true;
+			preview.replaceChildren();
+			return;
+		}
+		const html = await foundry.applications.ux.TextEditor.implementation.enrichHTML(value, {
+			secrets: false,
+		});
+		if (!field.isConnected || this._sacrificeAchievementEditing || field.value.trim() !== value) return;
+		preview.innerHTML = html;
+		field.hidden = true;
+		preview.hidden = false;
 	}
 
 	/** Synchronize Sacrifice controls; text fields are debounced to preserve typing. */

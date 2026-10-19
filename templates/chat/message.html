@@ -37,8 +37,8 @@
 			<p><strong>{{localize "Litm.ui.sacrifice-theme"}}:</strong> {{sacrifice.themeName}}</p>
 			{{#if sacrifice.statusName}}<p><strong>{{localize "Litm.ui.sacrifice-status-name"}}:</strong>
 				{{sacrifice.statusName}}-6</p>{{/if}}
-			{{#if sacrifice.achievement}}<p><strong>{{localize "Litm.ui.sacrifice-achievement"}}:</strong>
-				{{sacrifice.achievement}}</p>{{/if}}
+			{{#if sacrifice.achievement}}<div class="litm--sacrifice-chat-achievement"><strong>{{localize "Litm.ui.sacrifice-achievement"}}:</strong>
+				<div>{{{sacrifice.achievementHTML}}}</div></div>{{/if}}
 			<p><strong>{{localize "Litm.other.consequence"}}:</strong>
 				{{localize (concat "Litm.ui.sacrifice-consequence-" sacrifice.consequence)}}</p>
 		</div>
