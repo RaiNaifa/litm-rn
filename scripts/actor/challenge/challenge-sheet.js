@@ -2,9 +2,9 @@ import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { normalizeSpecialText } from "../../data/specials.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
-import { createPrivate } from "../../system/private-creation.js";
-import { getChallengeRatingMax } from "../../system/challenge-rating.js";
 import { applyChallengeAddon } from "../../system/challenge-addon.js";
+import { getChallengeRatingMax } from "../../system/challenge-rating.js";
+import { createPrivate } from "../../system/private-creation.js";
 import { SharedStorage } from "../../system/shared-storage.js";
 import {
 	addOrStackActorStatus,
@@ -158,8 +158,12 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		const note = context.system.note || "";
 		context.system.noteRaw = note;
 		context.system.note = await TextEditor.enrichHTML(note);
-		const noteText = note.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;/gi, "").trim();
-		context.noteEmpty = !noteText && !/<(?:img|video|audio|iframe|table)\b/i.test(note);
+		const noteText = note
+			.replace(/<[^>]*>/g, "")
+			.replace(/&nbsp;|&#160;/gi, "")
+			.trim();
+		context.noteEmpty =
+			!noteText && !/<(?:img|video|audio|iframe|table)\b/i.test(note);
 
 		context.system.enrichedSpecials = await Promise.all(
 			(context.system.specials || []).map(async (s, index) => ({
@@ -1261,7 +1265,9 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		const attrib = target.dataset.name;
 		const value = foundry.utils.getProperty(this.actor, attrib);
 
-		return this.actor.update({ [attrib]: Math.min(value + 1, getChallengeRatingMax()) });
+		return this.actor.update({
+			[attrib]: Math.min(value + 1, getChallengeRatingMax()),
+		});
 	}
 
 	async #decrease(target) {
@@ -1888,16 +1894,18 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 			return super._onDrop(dragEvent);
 		}
 		if (data?.type === "ChallengeAddonThreat" && data.threat) {
-			await this.actor.createEmbeddedDocuments("Item", [{
-				name: String(data.threat.name ?? ""),
-				type: "threat",
-				system: {
-					threat: String(data.threat.threat ?? ""),
-					consequences: Array.isArray(data.threat.consequences)
-						? data.threat.consequences.map((value) => String(value ?? ""))
-						: [],
+			await this.actor.createEmbeddedDocuments("Item", [
+				{
+					name: String(data.threat.name ?? ""),
+					type: "threat",
+					system: {
+						threat: String(data.threat.threat ?? ""),
+						consequences: Array.isArray(data.threat.consequences)
+							? data.threat.consequences.map((value) => String(value ?? ""))
+							: [],
+					},
 				},
-			}]);
+			]);
 			return;
 		}
 		if (data.sourceActorUuid === this.actor.uuid && data.sourceKind) {

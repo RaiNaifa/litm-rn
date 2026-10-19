@@ -2,8 +2,8 @@ import {
 	KeyedCollectionField,
 	KeyedDataModelMixin,
 } from "../../data/keyed-collections.js";
-import { localize as t } from "../../utils.js";
 import { getChallengeRatingMax } from "../../system/challenge-rating.js";
+import { localize as t } from "../../utils.js";
 export class ChallengeData extends KeyedDataModelMixin(
 	foundry.abstract.TypeDataModel,
 ) {

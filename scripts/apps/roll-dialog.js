@@ -2260,15 +2260,22 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				);
 			}
 		});
-		const achievementField = form.querySelector('textarea[name="sacrificeAchievement"]');
-		const achievementPreview = form.querySelector("[data-sacrifice-achievement-preview]");
+		const achievementField = form.querySelector(
+			'textarea[name="sacrificeAchievement"]',
+		);
+		const achievementPreview = form.querySelector(
+			"[data-sacrifice-achievement-preview]",
+		);
 		if (achievementField && achievementPreview) {
 			achievementField.addEventListener("focus", () => {
 				this._sacrificeAchievementEditing = true;
 			});
 			achievementField.addEventListener("blur", () => {
 				this._sacrificeAchievementEditing = false;
-				void this.#showSacrificeAchievementPreview(achievementField, achievementPreview);
+				void this.#showSacrificeAchievementPreview(
+					achievementField,
+					achievementPreview,
+				);
 			});
 			const editAchievement = () => {
 				achievementField.hidden = false;
@@ -2282,7 +2289,10 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				editAchievement();
 			});
 			if (!this._sacrificeAchievementEditing) {
-				void this.#showSacrificeAchievementPreview(achievementField, achievementPreview);
+				void this.#showSacrificeAchievementPreview(
+					achievementField,
+					achievementPreview,
+				);
 			}
 		}
 
@@ -3351,10 +3361,19 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			preview.replaceChildren();
 			return;
 		}
-		const html = await foundry.applications.ux.TextEditor.implementation.enrichHTML(value, {
-			secrets: false,
-		});
-		if (!field.isConnected || this._sacrificeAchievementEditing || field.value.trim() !== value) return;
+		const html =
+			await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+				value,
+				{
+					secrets: false,
+				},
+			);
+		if (
+			!field.isConnected ||
+			this._sacrificeAchievementEditing ||
+			field.value.trim() !== value
+		)
+			return;
 		preview.innerHTML = html;
 		field.hidden = true;
 		preview.hidden = false;

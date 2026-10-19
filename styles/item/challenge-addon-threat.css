@@ -43,14 +43,26 @@
 		&:not(:focus) {
 			--r: 5px;
 			clip-path: polygon(
-				0 var(--r), calc(var(--r) * 0.383) calc(var(--r) * 0.924),
-				calc(var(--r) * 0.707) calc(var(--r) * 0.707), calc(var(--r) * 0.924) calc(var(--r) * 0.383), var(--r) 0,
-				calc(100% - var(--r)) 0, calc(100% - var(--r) * 0.924) calc(var(--r) * 0.383),
-				calc(100% - var(--r) * 0.707) calc(var(--r) * 0.707), calc(100% - var(--r) * 0.383) calc(var(--r) * 0.924), 100% var(--r),
-				100% calc(100% - var(--r)), calc(100% - var(--r) * 0.383) calc(100% - var(--r) * 0.924),
-				calc(100% - var(--r) * 0.707) calc(100% - var(--r) * 0.707), calc(100% - var(--r) * 0.924) calc(100% - var(--r) * 0.383),
-				calc(100% - var(--r)) 100%, var(--r) 100%, calc(var(--r) * 0.924) calc(100% - var(--r) * 0.383),
-				calc(var(--r) * 0.707) calc(100% - var(--r) * 0.707), calc(var(--r) * 0.383) calc(100% - var(--r) * 0.924), 0 calc(100% - var(--r))
+				0 var(--r),
+				calc(var(--r) * 0.383) calc(var(--r) * 0.924),
+				calc(var(--r) * 0.707) calc(var(--r) * 0.707),
+				calc(var(--r) * 0.924) calc(var(--r) * 0.383),
+				var(--r) 0,
+				calc(100% - var(--r)) 0,
+				calc(100% - var(--r) * 0.924) calc(var(--r) * 0.383),
+				calc(100% - var(--r) * 0.707) calc(var(--r) * 0.707),
+				calc(100% - var(--r) * 0.383) calc(var(--r) * 0.924),
+				100% var(--r),
+				100% calc(100% - var(--r)),
+				calc(100% - var(--r) * 0.383) calc(100% - var(--r) * 0.924),
+				calc(100% - var(--r) * 0.707) calc(100% - var(--r) * 0.707),
+				calc(100% - var(--r) * 0.924) calc(100% - var(--r) * 0.383),
+				calc(100% - var(--r)) 100%,
+				var(--r) 100%,
+				calc(var(--r) * 0.924) calc(100% - var(--r) * 0.383),
+				calc(var(--r) * 0.707) calc(100% - var(--r) * 0.707),
+				calc(var(--r) * 0.383) calc(100% - var(--r) * 0.924),
+				0 calc(100% - var(--r))
 			);
 		}
 	}
@@ -79,8 +91,16 @@
 				width: 100%;
 			}
 
-			& :is(.litm--addon-consequences-content, .editor-content.ProseMirror) :first-child { margin-top: 2px; }
-			& :is(.litm--addon-consequences-content, .editor-content.ProseMirror) :last-child { margin-bottom: 2px; }
+			&
+				:is(.litm--addon-consequences-content, .editor-content.ProseMirror)
+				:first-child {
+				margin-top: 2px;
+			}
+			&
+				:is(.litm--addon-consequences-content, .editor-content.ProseMirror)
+				:last-child {
+				margin-bottom: 2px;
+			}
 		}
 	}
 
@@ -89,8 +109,12 @@
 		padding: 0;
 	}
 
-	& .litm-addon-consequences-editor-wrapper { display: flex; }
-	& .litm--addon-consequences-content { cursor: pointer; }
+	& .litm-addon-consequences-editor-wrapper {
+		display: flex;
+	}
+	& .litm--addon-consequences-content {
+		cursor: pointer;
+	}
 
 	& .litm--addon-consequence-editor {
 		position: relative;
@@ -122,8 +146,12 @@
 			background: none;
 			display: block;
 
-			& li { display: none; }
-			& li:has(button[data-action="save"]) { display: block; }
+			& li {
+				display: none;
+			}
+			& li:has(button[data-action="save"]) {
+				display: block;
+			}
 
 			& li button {
 				width: 28px;
@@ -137,7 +165,9 @@
 			background: var(--threat-editor-bg);
 			color: var(--threat-ink);
 
-			& [contenteditable="true"]:focus { background: var(--threat-editor-bg); }
+			& [contenteditable="true"]:focus {
+				background: var(--threat-editor-bg);
+			}
 		}
 	}
 
@@ -158,7 +188,9 @@
 	}
 
 	& [contenteditable]:has(+ #addon-threat-name),
-	& .litm--addon-threat-desc { font-style: italic; }
+	& .litm--addon-threat-desc {
+		font-style: italic;
+	}
 
 	& button[data-addon-add-consequence] {
 		align-self: center;
@@ -175,8 +207,15 @@
 		transition: all 0.15s;
 		text-align: left;
 
-		&:hover { box-shadow: none; text-shadow: 0 0 4px rgb(0 0 0 / 50%); }
-		& span { color: inherit; font-size: inherit; font-family: inherit; }
+		&:hover {
+			box-shadow: none;
+			text-shadow: 0 0 4px rgb(0 0 0 / 50%);
+		}
+		& span {
+			color: inherit;
+			font-size: inherit;
+			font-family: inherit;
+		}
 	}
 }
 

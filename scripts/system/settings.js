@@ -19,6 +19,12 @@ export class LitmSettings {
 			type: Number,
 			default: 0,
 		});
+		game.settings.register("litm-rn", "lastSeenSystemVersion", {
+			scope: "world",
+			config: false,
+			type: String,
+			default: "",
+		});
 		game.settings.register("litm-rn", "referenceHandbook", {
 			scope: "world",
 			config: false,

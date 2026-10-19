@@ -12,6 +12,7 @@ import { dispatch, localize as t } from "../utils.js";
 import { EMBEDDED_ONLY } from "./constants.js";
 import { DEFAULT_ITEM_ICONS } from "./item-icons.js";
 import { createPrivate } from "./private-creation.js";
+import { ReleaseNotes } from "./release-notes.js";
 import { SharedStorage } from "./shared-storage.js";
 import { Sockets } from "./sockets.js";
 import { StarterContent } from "./starter-content.js";
@@ -48,6 +49,7 @@ export class LitmHooks {
 		LitmHooks.#moveV13PopOutControlToMenu();
 		StarterContent.register();
 		StarterTours.register();
+		ReleaseNotes.register();
 		LitmHooks.#renderWelcomeScreen();
 		LitmHooks.#renderTooltipOnTokenHover();
 		LitmHooks.#listenToSettingsUpdate();
@@ -321,35 +323,58 @@ export class LitmHooks {
 		const attach = (html) => {
 			if (!(html instanceof HTMLElement) || attached.has(html)) return;
 			attached.add(html);
-			html.addEventListener("dragover", (event) => {
-				if (!Array.from(event.dataTransfer?.types ?? []).includes("application/x-litm-addon-threat")) return;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				event.dataTransfer.dropEffect = "copy";
-			}, { capture: true });
-			html.addEventListener("drop", (event) => {
-				let data;
-				try { data = JSON.parse(event.dataTransfer.getData("text/plain")); } catch { return; }
-				if (data?.type !== "ChallengeAddonThreat" || !data.threat) return;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				const source = data.threat;
-				const folderId = event.target.closest?.("[data-folder-id]")?.dataset.folderId;
-				CONFIG.Item.documentClass.create({
-					name: String(source.name ?? ""),
-					type: "threat",
-					...(folderId ? { folder: folderId } : {}),
-					system: {
-						threat: String(source.threat ?? ""),
-						consequences: Array.isArray(source.consequences)
-							? source.consequences.map((value) => String(value ?? ""))
-							: [],
-					},
-				}).catch((error) => {
-					console.error("Challenge Add-On: failed to create a Threat", error);
-					ui.notifications.error(error.message);
-				});
-			}, { capture: true });
+			html.addEventListener(
+				"dragover",
+				(event) => {
+					if (
+						!Array.from(event.dataTransfer?.types ?? []).includes(
+							"application/x-litm-addon-threat",
+						)
+					)
+						return;
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					event.dataTransfer.dropEffect = "copy";
+				},
+				{ capture: true },
+			);
+			html.addEventListener(
+				"drop",
+				(event) => {
+					let data;
+					try {
+						data = JSON.parse(event.dataTransfer.getData("text/plain"));
+					} catch {
+						return;
+					}
+					if (data?.type !== "ChallengeAddonThreat" || !data.threat) return;
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					const source = data.threat;
+					const folderId =
+						event.target.closest?.("[data-folder-id]")?.dataset.folderId;
+					CONFIG.Item.documentClass
+						.create({
+							name: String(source.name ?? ""),
+							type: "threat",
+							...(folderId ? { folder: folderId } : {}),
+							system: {
+								threat: String(source.threat ?? ""),
+								consequences: Array.isArray(source.consequences)
+									? source.consequences.map((value) => String(value ?? ""))
+									: [],
+							},
+						})
+						.catch((error) => {
+							console.error(
+								"Challenge Add-On: failed to create a Threat",
+								error,
+							);
+							ui.notifications.error(error.message);
+						});
+				},
+				{ capture: true },
+			);
 		};
 		Hooks.on("renderSidebarTab", (app, html) => {
 			if (app.id === "items") attach(html);

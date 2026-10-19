@@ -34,6 +34,8 @@ import {
 	readSpecialDragData,
 	removeSpecialFromContainer,
 } from "./scripts/data/specials.js";
+import { ChallengeAddonData } from "./scripts/item/challenge-addon/challenge-addon-data.js";
+import { ChallengeAddonSheet } from "./scripts/item/challenge-addon/challenge-addon-sheet.js";
 import { FellowshipThemeData } from "./scripts/item/fellowship/fellowship-data.js";
 import { FellowshipThemeSheet } from "./scripts/item/fellowship/fellowship-sheet.js";
 import { runRoteAutomation } from "./scripts/item/rote/rote-automation.js";
@@ -47,8 +49,6 @@ import { registerRoteRollHandlers } from "./scripts/item/rote/rote-roll.js";
 import { RoteSheet } from "./scripts/item/rote/rote-sheet.js";
 import { StoryThemeData } from "./scripts/item/storytheme/storytheme-data.js";
 import { StoryThemeSheet } from "./scripts/item/storytheme/storytheme-sheet.js";
-import { ChallengeAddonData } from "./scripts/item/challenge-addon/challenge-addon-data.js";
-import { ChallengeAddonSheet } from "./scripts/item/challenge-addon/challenge-addon-sheet.js";
 import { ThemebookData } from "./scripts/item/themebook/themebook-data.js";
 import { ThemebookSheet } from "./scripts/item/themebook/themebook-sheet.js";
 import { ThemeKitData } from "./scripts/item/themekit/themekit-data.js";
@@ -849,10 +849,14 @@ Hooks.once("init", () => {
 		types: ["threat"],
 		makeDefault: true,
 	});
-	foundry.documents.collections.Items.registerSheet("litm-rn", ChallengeAddonSheet, {
-		types: ["addon"],
-		makeDefault: true,
-	});
+	foundry.documents.collections.Items.registerSheet(
+		"litm-rn",
+		ChallengeAddonSheet,
+		{
+			types: ["addon"],
+			makeDefault: true,
+		},
+	);
 	foundry.documents.collections.Items.registerSheet("litm-rn", RoteSheet, {
 		types: ["rote"],
 		makeDefault: true,

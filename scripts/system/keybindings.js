@@ -1,7 +1,7 @@
 import { ReferenceHandbook } from "../apps/reference-handbook.js";
+import { registerTagFormattingKeybindings } from "../prosemirror/litm-tag-formatting.js";
 import { localize as t } from "../utils.js";
 import { registerPrivateCreationKeybinding } from "./private-creation.js";
-import { registerTagFormattingKeybindings } from "../prosemirror/litm-tag-formatting.js";
 
 export class KeyBindings {
 	static register() {

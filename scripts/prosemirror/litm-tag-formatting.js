@@ -28,20 +28,28 @@ export function formatSelectedText(action, selection = "", language = "en") {
 	if (!format) return null;
 	const prefix = `[@${format.code} `;
 	const suffix = action === "might" ? "-3]" : "]";
-	return { text: `${prefix}${selected}${suffix}`, cursor: prefix.length + selected.length };
+	return {
+		text: `${prefix}${selected}${suffix}`,
+		cursor: prefix.length + selected.length,
+	};
 }
 
 function matchingAction(event) {
 	if (event.repeat || event.getModifierState?.("AltGraph")) return null;
 	for (const format of FORMATS) {
 		const bindings = game.keybindings.get("litm-rn", `insert-${format.action}`);
-		if (bindings?.some((binding) => {
-			const modifiers = binding.modifiers || [];
-			return binding.key === event.code &&
-				modifiers.includes("Alt") === event.altKey &&
-				modifiers.includes("Control") === (event.ctrlKey || event.metaKey) &&
-				modifiers.includes("Shift") === event.shiftKey;
-		})) return format.action;
+		if (
+			bindings?.some((binding) => {
+				const modifiers = binding.modifiers || [];
+				return (
+					binding.key === event.code &&
+					modifiers.includes("Alt") === event.altKey &&
+					modifiers.includes("Control") === (event.ctrlKey || event.metaKey) &&
+					modifiers.includes("Shift") === event.shiftKey
+				);
+			})
+		)
+			return format.action;
 	}
 	return null;
 }
@@ -52,7 +60,9 @@ function insertIntoView(view, action) {
 	const result = formatSelectedText(action, selected, game.i18n.lang);
 	if (!result) return false;
 	const tr = view.state.tr.insertText(result.text, from, to);
-	tr.setSelection(foundry.prosemirror.TextSelection.create(tr.doc, from + result.cursor));
+	tr.setSelection(
+		foundry.prosemirror.TextSelection.create(tr.doc, from + result.cursor),
+	);
 	view.dispatch(tr.scrollIntoView());
 	view.focus();
 	return true;
@@ -61,12 +71,18 @@ function insertIntoView(view, action) {
 function insertIntoTextarea(event, action) {
 	const field = event.target;
 	if (!(field instanceof HTMLTextAreaElement)) return false;
-	const isSacrificeAchievement = field.matches('textarea[name="sacrificeAchievement"][data-sacrifice-input]') &&
-		field.closest(".litm--roll");
+	const isSacrificeAchievement =
+		field.matches(
+			'textarea[name="sacrificeAchievement"][data-sacrifice-input]',
+		) && field.closest(".litm--roll");
 	if (field.id !== "chat-message" && !isSacrificeAchievement) return false;
 	const start = field.selectionStart;
 	const end = field.selectionEnd;
-	const result = formatSelectedText(action, field.value.slice(start, end), game.i18n.lang);
+	const result = formatSelectedText(
+		action,
+		field.value.slice(start, end),
+		game.i18n.lang,
+	);
 	if (!result) return false;
 	field.setRangeText(result.text, start, end, "end");
 	field.setSelectionRange(start + result.cursor, start + result.cursor);
@@ -110,10 +126,14 @@ export function registerTagFormatting() {
 		});
 	});
 
-	document.addEventListener("keydown", (event) => {
-		const action = matchingAction(event);
-		if (action && insertIntoTextarea(event, action)) event.preventDefault();
-	}, { capture: true });
+	document.addEventListener(
+		"keydown",
+		(event) => {
+			const action = matchingAction(event);
+			if (action && insertIntoTextarea(event, action)) event.preventDefault();
+		},
+		{ capture: true },
+	);
 }
 
 /** Register editable shortcuts for all explicit tag notation types. */
