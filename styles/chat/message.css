@@ -126,6 +126,11 @@
 				color: var(--litm-color-tag-weakness-bg);
 			}
 		}
+
+		.litm--roll-shared-icon {
+			min-width: 1.5em;
+			text-align: center;
+		}
 	}
 
 	& .dice-total {
@@ -238,6 +243,14 @@
 		color: color-mix(in hsl, var(--litm-color-primary-bg) 80%, transparent);
 		font-family: var(--litm-font-primary);
 		font-size: var(--font-size-12);
+	}
+
+	& .litm--roll-shared-consequences {
+		margin: var(--litm-space-2) 0 0;
+		color: var(--litm-color-primary-bg);
+		font-family: "CaslonAntique Roll Latin", var(--litm-font-primary);
+		font-size: var(--font-size-12);
+		text-align: center;
 	}
 
 	& .dice-result button {

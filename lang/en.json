@@ -832,6 +832,7 @@
 			"hide-secret": "Hide Secret",
 			"roll": "Roll!",
 			"roll-consequence": "The action succeeds, <br /> but there are Consequences.",
+			"roll-shared-consequences": "Consequences also for:",
 			"roll-failure": "The action fails. <br /> There are Consequences.",
 			"roll-group": "Acting Together",
 			"roll-gm-moderate": "You have received a roll from {name}. Make any necessary adjustments and click 'Roll' to send it back.",

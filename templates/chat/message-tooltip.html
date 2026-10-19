@@ -1,4 +1,4 @@
-{{#*inline "section" name value flavor flavorClass id isPrivate actorRef actorId}}
+{{#*inline "section" name value flavor flavorClass id isPrivate actorRef actorId sharedName}}
 <section class="tooltip-part">
 	<header class="part-header flexrow">
 		<span class="part-formula"
@@ -7,6 +7,7 @@
 			data-actor-ref="{{actorRef}}"
 			data-actor-id="{{actorId}}">{{name}}</span>
 		{{#if flavor}}<span class="part-flavor {{flavorClass}}">{{flavor}}</span>{{/if}}
+		{{#if sharedName}}<span class="litm--roll-shared-icon part-total" data-tooltip="{{sharedName}}" aria-label="{{sharedName}}"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i></span>{{/if}}
 		<span class="part-total">{{value}}</span>
 	</header>
 </section>
@@ -46,18 +47,18 @@
 				<span class="part-formula">{{name}}</span>
 			</header>
 		{{#each tags}}{{> section name=name value=value flavor=flavor flavorClass=flavorClass
-			id=id isPrivate=isPrivate actorRef=actorRef actorId=actorId}}{{/each}}
+			id=id isPrivate=isPrivate actorRef=actorRef actorId=actorId sharedName=sharedName}}{{/each}}
 		</div>
 		{{/each}}
 		{{else}}
 		{{#each data.burntTags as |tag|}}
 		{{> section name=tag.name value=3 flavor=(localize 'Litm.tags.isBurnt') flavorClass="burned"
-			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId}}
+			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId sharedName=tag.sharedName}}
 		{{/each}}
 		{{#each data.powerTags as |tag|}}
 		{{> section name=tag.name value=1 flavor=(ifThen (eq tag.type 'storyTag') (localize "Litm.other.tag") "")
 			flavorClass=(ifThen (eq tag.type "storyTag") "warning" "")
-			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId}}
+			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId sharedName=tag.sharedName}}
 		{{/each}}
 		{{#if data.reaction}}
 		{{> section name=(localize 'Litm.ui.roll-reaction') value=1}}
@@ -67,19 +68,19 @@
 		{{#each data.weaknessTags as |tag|}}
 		{{> section name=tag.name value=-1 flavor=(ifThen (or (eq tag.type 'weaknessTag') (eq tag.type 'weaknessStoryTag')) (localize 'Litm.tags.weakness')
 			(localize 'Litm.other.tag')) flavorClass=(ifThen (or (eq tag.type 'weaknessTag') (eq tag.type 'weaknessStoryTag')) "negative" "warning")
-			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId}}
+			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId sharedName=tag.sharedName}}
 		{{/each}}
 		{{#each data.positiveStatuses as |tag|}}
 		{{> section name=tag.name value=tag.value
 			flavor=(localize (ifThen (eq tag.type 'might') 'Litm.other.might' 'Litm.other.status'))
 			flavorClass="positive"
-			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId}}
+			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId sharedName=tag.sharedName}}
 		{{/each}}
 		{{#each data.negativeStatuses as |tag|}}
 		{{> section name=tag.name value=(concat "-" tag.value)
 			flavor=(localize (ifThen (eq tag.type 'might') 'Litm.other.might' 'Litm.other.status'))
 			flavorClass="positive"
-			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId}}
+			id=tag.id isPrivate=tag.isPrivate actorRef=tag.actorRef actorId=tag.actorId sharedName=tag.sharedName}}
 		{{/each}}
 		{{/if}}
 		{{#if data.modifier}}

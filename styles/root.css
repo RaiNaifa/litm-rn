@@ -32,6 +32,25 @@
 	size-adjust: 110%;
 }
 
+/* Larger Latin glyphs in compact roll consequence notes; Cyrillic uses the normal stack. */
+@font-face {
+	font-family: "CaslonAntique Roll Latin";
+	src: url("../assets/fonts/caslon.ttf") format("truetype");
+	font-style: normal;
+	font-weight: normal;
+	size-adjust: 120%;
+	unicode-range: U+0041-005A, U+0061-007A, U+00C0-024F;
+}
+
+@font-face {
+	font-family: "CaslonAntique Roll Latin";
+	src: url("../assets/fonts/caslon-b.ttf") format("truetype");
+	font-style: normal;
+	font-weight: bold;
+	size-adjust: 130%;
+	unicode-range: U+0041-005A, U+0061-007A, U+00C0-024F;
+}
+
 @font-face {
 	font-family: CaslonAntique;
 	src: url("../assets/fonts/caslon-i.ttf") format("truetype");

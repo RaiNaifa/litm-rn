@@ -165,6 +165,14 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			crispyTags,
 			heroWeaknessTags,
 		} = LitmRollDialog.#filterTags(tags);
+		const sharedActorNames = Object.fromEntries(
+			tags
+				.filter((tag) => tag.senderActorId)
+				.map((tag) => [
+					tag.senderActorId,
+					game.actors.get(tag.senderActorId)?.name || tag.senderName || "",
+				]),
+		);
 
 		const {
 			burntValue,
@@ -294,6 +302,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				might,
 				tradeMode,
 				participants,
+				sharedActorNames,
 				fellowshipId,
 				sceneId: canvas.scene?.id ?? null,
 				rollId: foundry.utils.randomID(),

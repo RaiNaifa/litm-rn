@@ -27,6 +27,10 @@
 				{{localize 'Litm.tags.power'}}</span>{{/unless}}
 			{{/if}}
 		</h4>{{/unless}}
+		{{#if sharedContributors.length}}
+			<p class="litm--roll-shared-consequences"><strong>{{localize "Litm.ui.roll-shared-consequences"}}</strong>
+				{{#each sharedContributors as |name|}}{{#unless @first}}, {{/unless}}{{name}}{{/each}}</p>
+		{{/if}}
 		{{#if (eq type "sacrifice")}}
 		<div class="litm--sacrifice-chat">
 			<p><strong>{{localize "Litm.ui.sacrifice-level"}}:</strong> {{sacrifice.levelLabel}}</p>

@@ -190,6 +190,12 @@ export class LitmRoll extends foundry.dice.Roll {
 			user: game.user.id,
 			isOwner: game.user.isGM || this.actor.isOwner,
 			rote: chatRote,
+			sharedContributors:
+				!isPrivate &&
+				!this.litm.isGroup &&
+				["failure", "consequence"].includes(this.outcome.label)
+					? this.getSharedContributorNames()
+					: [],
 			sacrifice: this.litm.sacrifice
 				? {
 						...this.litm.sacrifice,
@@ -217,6 +223,27 @@ export class LitmRoll extends foundry.dice.Roll {
 		);
 	}
 
+	/** Return unique characters whose accepted tags contributed to this roll. */
+	getSharedContributorNames() {
+		const tags = this.litm.participants?.flatMap((entry) => entry.tags) ?? [
+			...(this.litm.burntTags ?? []),
+			...(this.litm.powerTags ?? []),
+			...(this.litm.weaknessTags ?? []),
+			...(this.litm.positiveStatuses ?? []),
+			...(this.litm.negativeStatuses ?? []),
+			...(this.litm.crispyTags ?? []),
+		];
+		const names = new Map();
+		for (const tag of tags) {
+			const id = tag.senderActorId;
+			if (!id || id === this.litm.actorId || names.has(id)) continue;
+			const name =
+				this.litm.sharedActorNames?.[id] || game.actors.get(id)?.name;
+			if (name) names.set(id, name);
+		}
+		return [...names.values()];
+	}
+
 	getTooltipData() {
 		const outcome = this.litm.safeCamp ? "" : this.outcome.label;
 		const result = {
@@ -228,6 +255,15 @@ export class LitmRoll extends foundry.dice.Roll {
 			tradeMode: this.tradeMode,
 			sourceGroups: null,
 		};
+		const sharedName = (tag) =>
+			["failure", "consequence"].includes(outcome) &&
+			!this.litm.isGroup &&
+			tag.senderActorId &&
+			tag.senderActorId !== this.litm.actorId
+				? this.litm.sharedActorNames?.[tag.senderActorId] ||
+					game.actors.get(tag.senderActorId)?.name ||
+					""
+				: "";
 
 		if (this.litm.participants) {
 			result.sourceGroups = this.litm.participants.map((p) => ({
@@ -296,6 +332,7 @@ export class LitmRoll extends foundry.dice.Roll {
 
 					return {
 						...t,
+						sharedName: sharedName(t),
 						value,
 						flavor,
 						flavorClass,
@@ -314,6 +351,18 @@ export class LitmRoll extends foundry.dice.Roll {
 			result.negativeStatuses = this.litm.negativeStatuses;
 			result.crispyTags = this.litm.crispyTags;
 			result.heroWeaknessTags = this.litm.heroWeaknessTags;
+			for (const key of [
+				"burntTags",
+				"powerTags",
+				"weaknessTags",
+				"positiveStatuses",
+				"negativeStatuses",
+			]) {
+				result[key] = (result[key] ?? []).map((tag) => ({
+					...tag,
+					sharedName: sharedName(tag),
+				}));
+			}
 		}
 
 		return result;
