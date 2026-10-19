@@ -158,6 +158,8 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		const note = context.system.note || "";
 		context.system.noteRaw = note;
 		context.system.note = await TextEditor.enrichHTML(note);
+		const noteText = note.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;/gi, "").trim();
+		context.noteEmpty = !noteText && !/<(?:img|video|audio|iframe|table)\b/i.test(note);
 
 		context.system.enrichedSpecials = await Promise.all(
 			(context.system.specials || []).map(async (s, index) => ({

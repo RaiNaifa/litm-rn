@@ -485,7 +485,7 @@
 			display: flex;
 			flex-direction: column;
 			gap: var(--litm-space-3);
-			margin: var(--litm-space-1) 0;
+			margin: var(--litm-space-1) var(--litm-space-3);
 			padding: 0px 0px var(--litm-space-3);
 			list-style: none;
 			color: var(--litm-color-primary);
@@ -611,6 +611,7 @@
 		& .litm--addon-challenge-threats {
 			margin-inline: 0;
 			padding-inline: 0;
+			margin: var(--litm-space-1) 0;
 		}
 	}
 

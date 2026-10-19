@@ -234,12 +234,12 @@
 			<div class="litm--challenge-types">
 				<label class="litm--sro" for="category">{{localize "Litm.other.category"}}</label>
 				<input list="litm--challenge-types" type="text" data-size-input
-					id="category" name="system.category" value="{{system.category}}" />
+					id="category" name="system.category" value="{{system.category}}" placeholder="{{localize 'Litm.ui.challenge-type-placeholder'}}" />
 			</div>
 		{{/if}}
 		<label class="litm--sro" for="note">{{localize "Notes"}}</label>
 		<prose-mirror name="system.note" button="true" toggled="false" editable="{{isEditable}}" value="{{system.noteRaw}}">
-			{{{system.note}}}
+			{{#if noteEmpty}}<span class="litm--challenge-note-placeholder">{{localize 'Litm.ui.challenge-note-placeholder'}}</span>{{else}}{{{system.note}}}{{/if}}
 		</prose-mirror>
 		</div>
 		{{#if @root.editable}}

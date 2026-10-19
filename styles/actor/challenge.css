@@ -42,7 +42,7 @@
 			text-transform: uppercase;
 			background: transparent;
 			border: none;
-			min-width: 10px;
+			min-width: 16px;
 			max-width: calc(100% - var(--litm-space-4));
 			height: auto;
 			text-align: center;
@@ -110,6 +110,10 @@
 		color: var(--litm-color-primary);
 		font-size: var(--font-size-12);
 		text-align: center;
+	}
+
+	& .litm--challenge-note-placeholder {
+		opacity: 0.65;
 	}
 
 	& .litm--challenge-addon-heading {
@@ -485,6 +489,7 @@
 			flex-direction: column;
 			gap: var(--litm-space-3);
 			margin-inline: var(--litm-space-3) var(--litm-space-2);
+			margin: var(--litm-space-1) var(--litm-space-3);
 			padding: 0px 0px var(--litm-space-3);
 			list-style: none;
 			color: var(--litm-color-primary);
@@ -609,6 +614,7 @@
 		& .litm--challenge-threats {
 			margin-inline: 0;
 			padding-inline: 0;
+			margin: var(--litm-space-1) 0;
 		}
 	}
 

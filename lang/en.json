@@ -625,6 +625,8 @@
 			"keybinding-hint": "Wrap selected text in notation, or insert an empty notation at the cursor. Works in rich text editors and chat."
 		},
 		"ui": {
+			"challenge-type-placeholder": "Choose Type",
+			"challenge-note-placeholder": "Describe the Challenge",
 			"avatar-position": "Configure Avatar Position",
 			"avatar-position-hint": "Drag the avatar to move it. Use the mouse wheel to change its scale.",
 			"avatar-scale": "Scale",
