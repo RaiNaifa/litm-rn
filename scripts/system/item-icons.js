@@ -2,6 +2,7 @@ const ICON_BASE = "systems/litm-rn/assets/media/icons/";
 
 /** Default images assigned to newly created item documents. */
 export const DEFAULT_ITEM_ICONS = Object.freeze({
+	addon: `${ICON_BASE}box-unpacking.svg`,
 	fellowship: `${ICON_BASE}fellowship_icn.svg`,
 	rote: "icons/svg/daze.svg",
 	story: `${ICON_BASE}stabbed-note.svg`,

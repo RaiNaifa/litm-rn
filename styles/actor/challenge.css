@@ -112,6 +112,10 @@
 		text-align: center;
 	}
 
+	& .litm--challenge-addon-heading {
+		font-family: TorukSC, serif;
+	}
+
 	& .editor {
 		height: auto;
 		min-height: 28px;

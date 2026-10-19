@@ -4,6 +4,30 @@
 	"failure": "Miss",
 	"greatness": "Greatness",
 	"Litm": {
+		"addon": {
+			"apply-title": "Apply Challenge Add-On",
+			"apply-confirm": "Add the elements of “{addon}” to “{challenge}”? Its rating will increase up to the Challenge maximum.",
+			"change-image": "Change icon",
+			"rating-bonus": "Rating bonus",
+			"types": "Challenge types",
+			"types-hint": "Choose Type",
+			"description": "Description",
+			"description-placeholder": "Describe the Add-On",
+			"limit-consequence": "Limit consequence",
+			"tags-statuses-might": "Tags, statuses and Might",
+			"tag": "Tag",
+			"status": "Status",
+			"might": "Might",
+			"effect-type": "Element type",
+			"secrets": "Secrets",
+			"threats": "Threats & Consequences",
+			"threat-name": "Threat name",
+			"threat-text": "Threat text",
+			"consequences-hint": "One consequence per line",
+			"consequences": "Consequences",
+			"add": "Add",
+			"remove": "Remove"
+		},
 		"challenges": {
 			"aggressor": "Aggressor",
 			"attacker": "Attacker",
@@ -1323,6 +1347,7 @@
 			"journey": "Journey"
 		},
 		"Item": {
+			"addon": "Challenge Add-On",
 			"backpack": "Backpack",
 			"fellowship": "Fellowship",
 			"hero": "Hero",

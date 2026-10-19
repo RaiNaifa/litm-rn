@@ -3,6 +3,8 @@ import { normalizeSpecialText } from "../../data/specials.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
 import { createPrivate } from "../../system/private-creation.js";
+import { getChallengeRatingMax } from "../../system/challenge-rating.js";
+import { applyChallengeAddon } from "../../system/challenge-addon.js";
 import { SharedStorage } from "../../system/shared-storage.js";
 import {
 	addOrStackActorStatus,
@@ -152,6 +154,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		context.isEditable = this.isEditable;
 
 		context.system.challenges = this.document.system.challenges;
+		context.ratingMax = getChallengeRatingMax();
 		const note = context.system.note || "";
 		context.system.noteRaw = note;
 		context.system.note = await TextEditor.enrichHTML(note);
@@ -616,6 +619,21 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 	// Prevent dropping non-threat items
 	async _onDropItem(event, data) {
 		const item = await CONFIG.Item.documentClass.fromDropData(data);
+		if (item.type === "addon") {
+			const confirmed = await foundry.applications.api.DialogV2.confirm({
+				window: {
+					title: game.i18n.localize("Litm.addon.apply-title"),
+				},
+				content: `<p>${game.i18n.format("Litm.addon.apply-confirm", {
+					addon: foundry.utils.escapeHTML(item.name),
+					challenge: foundry.utils.escapeHTML(this.actor.name),
+				})}</p>`,
+				rejectClose: false,
+			});
+			if (!confirmed) return;
+			await applyChallengeAddon(this.actor, item);
+			return;
+		}
 		if (item.type !== "threat") return;
 
 		if (this.items.get(item.id)) return this._onSortItem(event, item);
@@ -1241,7 +1259,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		const attrib = target.dataset.name;
 		const value = foundry.utils.getProperty(this.actor, attrib);
 
-		return this.actor.update({ [attrib]: Math.min(value + 1, 5) });
+		return this.actor.update({ [attrib]: Math.min(value + 1, getChallengeRatingMax()) });
 	}
 
 	async #decrease(target) {
@@ -1449,7 +1467,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		const values = [...(flags.values || Array(6).fill(false))];
 		values[idx] = !values[idx];
 		flags.values = values;
-		flags.value = values.findLast((v) => !!v) || 0;
+		flags.value = values.findLastIndex((v) => !!v) + 1;
 		await this.actor.updateEmbeddedDocuments("ActiveEffect", [
 			{ _id: id, flags: { ["litm-rn"]: flags } },
 		]);
@@ -1466,7 +1484,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		if (highest <= 0) return this.#removeEffect(id);
 		const shifted = new Array(Math.max(6, values.length)).fill(false);
 		for (let index = 1; index < values.length; index += 1) {
-			if (values[index]) shifted[index - 1] = index;
+			if (values[index]) shifted[index - 1] = true;
 		}
 		flags.values = shifted;
 		flags.value = highest;
@@ -1866,6 +1884,19 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 			data = JSON.parse(dragData);
 		} catch {
 			return super._onDrop(dragEvent);
+		}
+		if (data?.type === "ChallengeAddonThreat" && data.threat) {
+			await this.actor.createEmbeddedDocuments("Item", [{
+				name: String(data.threat.name ?? ""),
+				type: "threat",
+				system: {
+					threat: String(data.threat.threat ?? ""),
+					consequences: Array.isArray(data.threat.consequences)
+						? data.threat.consequences.map((value) => String(value ?? ""))
+						: [],
+				},
+			}]);
+			return;
 		}
 		if (data.sourceActorUuid === this.actor.uuid && data.sourceKind) {
 			const target = this.#getSortTargetHandle(dragEvent.target);

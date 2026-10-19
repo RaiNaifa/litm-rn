@@ -220,7 +220,7 @@
 				<span role="button" class="litm--challenge-rating" data-click="increase"
 					data-context="decrease" data-name="system.rating"
 					data-tooltip="{{localize 'Litm.ui.challenge-rating-hint'}}">
-					{{#progress-buttons system.rating 5}}
+					{{#progress-buttons system.rating ratingMax}}
 						<span aria-hidden="true" class="{{ifThen @checked 'checked' ''}}">
 							<i class="litm--challenge-rating-icon"></i>
 						</span>

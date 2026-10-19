@@ -4,6 +4,30 @@
 	"failure": "Провал",
 	"greatness": "Величие",
 	"Litm": {
+		"addon": {
+			"apply-title": "Применить Модуль Испытания",
+			"apply-confirm": "Добавить элементы модуля «{addon}» к испытанию «{challenge}»? Рейтинг испытания увеличится с учётом его максимума.",
+			"change-image": "Изменить иконку",
+			"rating-bonus": "Прибавка к рейтингу",
+			"types": "Типы Испытания",
+			"types-hint": "Выберите тип",
+			"description": "Описание",
+			"description-placeholder": "Опишите модуль",
+			"limit-consequence": "Последствие лимита",
+			"tags-statuses-might": "Теги, статусы и мощь",
+			"tag": "Тег",
+			"status": "Статус",
+			"might": "Мощь",
+			"effect-type": "Тип элемента",
+			"secrets": "Тайны",
+			"threats": "Угрозы и последствия",
+			"threat-name": "Название угрозы",
+			"threat-text": "Описание угрозы",
+			"consequences-hint": "Каждое последствие с новой строки",
+			"consequences": "Последствия",
+			"add": "Добавить",
+			"remove": "Удалить"
+		},
 		"challenges": {
 			"aggressor": "Агрессор",
 			"attacker": "Атакующий",
@@ -1326,6 +1350,7 @@
 			"journey": "Путешествие"
 		},
 		"Item": {
+			"addon": "Модуль Испытания",
 			"backpack": "Рюкзак",
 			"fellowship": "Содружество",
 			"hero": "Герой",

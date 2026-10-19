@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json.schemastore.org/foundryvtt-system-manifest.json",
 	"id": "litm-rn",
-	"version": "11.5.1",
+	"version": "11.6.0",
 	"license": "LICENSE",
 	"title": "Legend in the Mist (RN)",
 	"description": "A <strong>Rustic Fantasy</strong> Game for Foundry Virtual Tabletop.",
@@ -29,6 +29,9 @@
 			}
 		},
 		"Item": {
+			"addon": {
+				"htmlFields": ["description"]
+			},
 			"backpack": {},
 			"fellowship": {
 				"htmlFields": ["note"]

@@ -47,6 +47,8 @@ import { registerRoteRollHandlers } from "./scripts/item/rote/rote-roll.js";
 import { RoteSheet } from "./scripts/item/rote/rote-sheet.js";
 import { StoryThemeData } from "./scripts/item/storytheme/storytheme-data.js";
 import { StoryThemeSheet } from "./scripts/item/storytheme/storytheme-sheet.js";
+import { ChallengeAddonData } from "./scripts/item/challenge-addon/challenge-addon-data.js";
+import { ChallengeAddonSheet } from "./scripts/item/challenge-addon/challenge-addon-sheet.js";
 import { ThemebookData } from "./scripts/item/themebook/themebook-data.js";
 import { ThemebookSheet } from "./scripts/item/themebook/themebook-sheet.js";
 import { ThemeKitData } from "./scripts/item/themekit/themekit-data.js";
@@ -813,6 +815,7 @@ Hooks.once("init", () => {
 	CONFIG.Dice.terms[DENOMINATION] = DoubleSix;
 	CONFIG.Dice.rolls.push(LitmRoll);
 	CONFIG.Item.dataModels.fellowship = FellowshipThemeData;
+	CONFIG.Item.dataModels.addon = ChallengeAddonData;
 	CONFIG.Item.dataModels.rote = RoteData;
 	CONFIG.Item.dataModels.story = StoryThemeData;
 	CONFIG.Item.dataModels.threat = ThreatData;
@@ -844,6 +847,10 @@ Hooks.once("init", () => {
 	);
 	foundry.documents.collections.Items.registerSheet("litm-rn", ThreatSheet, {
 		types: ["threat"],
+		makeDefault: true,
+	});
+	foundry.documents.collections.Items.registerSheet("litm-rn", ChallengeAddonSheet, {
+		types: ["addon"],
 		makeDefault: true,
 	});
 	foundry.documents.collections.Items.registerSheet("litm-rn", RoteSheet, {

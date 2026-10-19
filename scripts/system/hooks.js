@@ -30,6 +30,7 @@ export class LitmHooks {
 	static register() {
 		info("Registering Hooks...");
 		LitmHooks.#addImportToActorSidebar();
+		LitmHooks.#addAddonThreatDropToItemSidebar();
 		LitmHooks.#replaceLoadSpinner();
 		LitmHooks.#renderTagShareMessage();
 		LitmHooks.#attachChatMessageListeners();
@@ -313,6 +314,47 @@ export class LitmHooks {
 			});
 			html.querySelector(".directory-footer")?.appendChild(button);
 		});
+	}
+
+	static #addAddonThreatDropToItemSidebar() {
+		const attached = new WeakSet();
+		const attach = (html) => {
+			if (!(html instanceof HTMLElement) || attached.has(html)) return;
+			attached.add(html);
+			html.addEventListener("dragover", (event) => {
+				if (!Array.from(event.dataTransfer?.types ?? []).includes("application/x-litm-addon-threat")) return;
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				event.dataTransfer.dropEffect = "copy";
+			}, { capture: true });
+			html.addEventListener("drop", (event) => {
+				let data;
+				try { data = JSON.parse(event.dataTransfer.getData("text/plain")); } catch { return; }
+				if (data?.type !== "ChallengeAddonThreat" || !data.threat) return;
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				const source = data.threat;
+				const folderId = event.target.closest?.("[data-folder-id]")?.dataset.folderId;
+				CONFIG.Item.documentClass.create({
+					name: String(source.name ?? ""),
+					type: "threat",
+					...(folderId ? { folder: folderId } : {}),
+					system: {
+						threat: String(source.threat ?? ""),
+						consequences: Array.isArray(source.consequences)
+							? source.consequences.map((value) => String(value ?? ""))
+							: [],
+					},
+				}).catch((error) => {
+					console.error("Challenge Add-On: failed to create a Threat", error);
+					ui.notifications.error(error.message);
+				});
+			}, { capture: true });
+		};
+		Hooks.on("renderSidebarTab", (app, html) => {
+			if (app.id === "items") attach(html);
+		});
+		Hooks.on("renderItemDirectory", (_app, html) => attach(html));
 	}
 
 	static #replaceLoadSpinner() {

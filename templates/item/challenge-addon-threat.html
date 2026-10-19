@@ -1,0 +1,23 @@
+<div class="litm--addon-threat-sheet">
+  <div class="litm--addon-threat-box">
+    <span role="textbox" contenteditable data-input="addon-threat-name" class="litm--addon-threat-name">{{threat.name}}</span>
+    <span role="textbox" contenteditable data-input="addon-threat-desc" class="litm--addon-threat-desc">{{threat.threat}}</span>
+    <input type="hidden" id="addon-threat-name" name="system.threats.{{index}}.name" value="{{threat.name}}" />
+    <input type="hidden" id="addon-threat-desc" name="system.threats.{{index}}.threat" value="{{threat.threat}}" />
+  </div>
+  <ul class="litm--addon-threat-wrapper">
+    {{#each threat.consequences as |consequence key|}}
+    <li data-id="{{key}}" data-context-consequence>
+      <div class="litm--addon-consequence-row-wrapper">
+        <prose-mirror class="litm--addon-consequence-editor" name="system.threats.{{@root.index}}.consequences.{{key}}" button="true" toggled="false" editable="{{@root.isEditable}}" value="{{consequence}}">
+          <div class="litm-addon-consequences-editor-wrapper">
+            <img class="litm--addon-consequences-icon" src="systems/litm-rn/assets/media/icons/litm_fail_icn.svg" alt="" />
+            <div class="litm--addon-consequences-content">{{{lookup @root.consequencesHTML key}}}</div>
+          </div>
+        </prose-mirror>
+      </div>
+    </li>
+    {{/each}}
+    <button type="button" class="litm--addon-consequence-add" data-addon-add-consequence><span>{{localize 'Litm.ui.add-consequence'}}</span></button>
+  </ul>
+</div>
