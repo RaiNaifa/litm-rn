@@ -9,7 +9,7 @@ import {
 } from "../item/rote/rote-links.js";
 import { info } from "../logger.js";
 import { dispatch, localize as t } from "../utils.js";
-import { EMBEDDED_ONLY } from "./constants.js";
+import { EMBEDDED_ONLY, THEME_SLOT_COUNT } from "./constants.js";
 import { DEFAULT_ITEM_ICONS } from "./item-icons.js";
 import { createPrivate } from "./private-creation.js";
 import { ReleaseNotes } from "./release-notes.js";
@@ -18,6 +18,10 @@ import { Sockets } from "./sockets.js";
 import { StarterContent } from "./starter-content.js";
 import { StarterTours } from "./starter-tours.js";
 import { ThemeAdvancement } from "./theme-advancement.js";
+import {
+	normalizeThemeSlots,
+	repairCharacterThemeSlots,
+} from "./theme-slots.js";
 import {
 	getWelcomeChatContent,
 	getWelcomeJournalContent,
@@ -748,44 +752,29 @@ export class LitmHooks {
 						img,
 					}
 				: { img };
+			if (isCharacter) {
+				const normalized = normalizeThemeSlots(
+					actor.system.themes ?? [],
+					actor.system.themeArchive ?? [],
+				);
+				if (normalized) {
+					sourceUpdate.system = {
+						themes: normalized.themes,
+						themeArchive: normalized.archive,
+					};
+				}
+			}
 			actor.updateSource(sourceUpdate);
 		});
-
-		Hooks.on("createActor", async (actor) => {
-			if (actor.type !== "character") return;
-
-			const hasPreparedThemes = actor.system.themes?.some(
-				(theme) => !theme.isEmpty,
-			);
-			const themes = Array.from({ length: 4 }, (_, i) => ({
-				id: foundry.utils.randomID(),
-				type: "theme",
-				isEmpty: true,
-				creationMode: "custom",
-				name: `${t("TYPES.Item.theme")} ${i + 1}`,
-				themebook: "",
-				themebookUuid: "",
-				themebookCustom: true,
-				themekitUuid: "",
-				themekitName: "",
-				level: Object.keys(CONFIG.litm.theme_levels)[0],
-				themeTag: {
-					id: foundry.utils.randomID(),
-					name: `${t("TYPES.Item.theme")} ${i + 1}`,
-					type: "themeTag",
-					isScratched: false,
-				},
-				powerTags: [],
-				weaknessTags: [],
-				draftTags: [],
-				specials: [],
-				improve: 0,
-				abandon: 0,
-				milestone: 0,
-				motivation: "",
-				note: "",
-			}));
-			if (!hasPreparedThemes) await actor.update({ "system.themes": themes });
+		Hooks.on("updateActor", (actor, _changes, _options, userId) => {
+			if (
+				userId !== game.user.id ||
+				game.litm?.worldDataMigrationRunning ||
+				actor.type !== "character" ||
+				actor.system.themes?.length === THEME_SLOT_COUNT
+			)
+				return;
+			repairCharacterThemeSlots(actor).catch(console.error);
 		});
 	}
 

@@ -174,6 +174,7 @@ function world(
 		},
 	};
 	globalThis.CONFIG = {
+		litm: { theme_levels: { origin: [] } },
 		Actor: {
 			dataModels: { character: { schema: characterSchema } },
 			documentClass: {
@@ -236,6 +237,8 @@ globalThis.__migrationServices = {
 			events.push("legacy-theme-sources");
 		},
 	},
+	repairCharacterThemeSlots: async () => false,
+	retryPendingThemeEffectCleanup: async () => false,
 };
 const migrationSource = await readFile(
 	new URL("../scripts/system/migrations.js", import.meta.url),

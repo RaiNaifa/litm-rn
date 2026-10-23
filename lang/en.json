@@ -4,6 +4,11 @@
 	"failure": "Miss",
 	"greatness": "Greatness",
 	"Litm": {
+		"releaseNotes": {
+			"title": "Legend in the Mist (RN) — Changelog",
+			"close": "Close",
+			"dismiss-version": "Don't show again for this version"
+		},
 		"addon": {
 			"apply-title": "Apply Challenge Add-On",
 			"apply-confirm": "Add the elements of “{addon}” to “{challenge}”? Its rating will increase up to the Challenge maximum.",
@@ -422,6 +427,7 @@
 			"hint": "Archived themes no longer affect play. They preserve the Hero's previous stages.",
 			"reason-evolution": "Evolution",
 			"reason-expansion": "Expansion",
+			"reason-theme-limit-exceeded": "Theme Limit Exceeded",
 			"reason-replacement": "Replacement",
 			"title": "Theme Archive"
 		},

@@ -3,3 +3,6 @@
  * migrate them safely. They must not be offered for creation.
  */
 export const EMBEDDED_ONLY = ["backpack", "hero", "theme"];
+
+/** Number of character Theme slots, including slots prepared by Tropes. */
+export const THEME_SLOT_COUNT = 4;

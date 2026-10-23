@@ -388,6 +388,45 @@ for (const ActualModel of [
 		ActualModel.name,
 	);
 }
+const { normalizeThemeSlots, repairCharacterThemeSlots } = await import(
+	"../scripts/system/theme-slots.js"
+);
+const newCharacter = new CharacterData({});
+newCharacter.updateSource(
+	normalizeThemeSlots(newCharacter.themes, newCharacter.themeArchive),
+);
+assert.equal(newCharacter.themes.length, 4);
+const eightThemes = new CharacterData({
+	themes: Array.from({ length: 8 }, (_, index) => ({
+		id: `slot-${index + 1}`,
+		name: `Theme ${index + 1}`,
+		isEmpty: index !== 5,
+		themeTag: {
+			id: foundry.utils.randomID(),
+			name: `Theme ${index + 1}`,
+			type: "themeTag",
+		},
+	})),
+});
+const slotActor = {
+	type: "character",
+	system: eightThemes,
+	_source: { system: eightThemes._source },
+	toObject() {
+		return { system: this.system.toObject() };
+	},
+	async update(changes) {
+		apply(this, prepareKeyedDocumentUpdate(this, changes));
+	},
+};
+assert.equal(await repairCharacterThemeSlots(slotActor), true);
+assert.deepEqual(
+	slotActor.system.themes.map((theme) => theme.id),
+	["slot-1", "slot-2", "slot-3", "slot-4"],
+);
+assert.equal(slotActor.system.themeArchive.length, 1);
+assert.equal(slotActor.system.themeArchive[0].theme.id, "slot-6");
+assert.equal(await repairCharacterThemeSlots(slotActor), false);
 const challenge = new ChallengeData({
 	limits: [{ name: "Injured", value: 2 }],
 	secrets: [{ name: "Hidden", description: "Secret" }],

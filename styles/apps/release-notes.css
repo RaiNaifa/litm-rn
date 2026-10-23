@@ -1,0 +1,33 @@
+.litm--release-notes-dialog .litm--release-notes {
+	max-width: 42rem;
+}
+
+.litm--release-notes-dialog .litm--release-notes h1 {
+	margin: 0 0 1rem;
+}
+
+.litm--release-notes-dialog .litm--release-notes h2 {
+	margin: 0 0 0.5rem;
+}
+
+.litm--release-notes-dialog .litm--release-notes li + li {
+	margin-top: 0.5rem;
+}
+
+.litm--release-notes-dialog .form-footer {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}
+
+.litm--release-notes-dialog .litm--release-notes-checkbox {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin-right: auto;
+	white-space: nowrap;
+}
+
+.litm--release-notes-dialog .form-footer button {
+	flex: 0 0 auto;
+}

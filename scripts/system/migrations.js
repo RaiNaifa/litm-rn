@@ -11,6 +11,10 @@ import { migrateDocumentSource } from "./keyed-documents.js";
 import { LegacyItemMigration } from "./legacy-item-migration.js";
 import { SharedStorage } from "./shared-storage.js";
 import { ThemeAdvancement } from "./theme-advancement.js";
+import {
+	repairCharacterThemeSlots,
+	retryPendingThemeEffectCleanup,
+} from "./theme-slots.js";
 import { ThemeSources } from "./theme-sources.js";
 
 const SYSTEM_ID = "litm-rn";
@@ -66,6 +70,7 @@ export class WorldMigrations {
 						"Legend in the Mist: damaged tag data restored. Refresh the page to load the repaired documents.",
 					);
 			}
+			await WorldMigrations.#repairCharacterThemeSlots();
 			return;
 		}
 
@@ -107,6 +112,7 @@ export class WorldMigrations {
 		}
 
 		if (version === CURRENT_DATA_SCHEMA_VERSION) {
+			await WorldMigrations.#repairCharacterThemeSlots();
 			ui.notifications.info(
 				"Legend in the Mist: world data migration completed.",
 			);
@@ -421,6 +427,23 @@ export class WorldMigrations {
 			litmCollectionMigration: true,
 		});
 		return true;
+	}
+
+	static async #repairCharacterThemeSlots() {
+		for (const actor of game.actors.filter(
+			(entry) => entry.type === "character",
+		)) {
+			await retryPendingThemeEffectCleanup(actor);
+			await repairCharacterThemeSlots(actor);
+		}
+		for (const scene of game.scenes.contents) {
+			for (const token of scene.tokens) {
+				if (!token.actorLink && token.actor?.type === "character") {
+					await retryPendingThemeEffectCleanup(token.actor);
+					await repairCharacterThemeSlots(token.actor);
+				}
+			}
+		}
 	}
 
 	static #themeSource(item) {

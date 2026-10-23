@@ -4,6 +4,11 @@
 	"failure": "Провал",
 	"greatness": "Величие",
 	"Litm": {
+		"releaseNotes": {
+			"title": "Legend in the Mist (RN) — Changelog",
+			"close": "Закрыть",
+			"dismiss-version": "Больше не показывать для этой версии"
+		},
 		"addon": {
 			"apply-title": "Применить Модуль Испытания",
 			"apply-confirm": "Добавить элементы модуля «{addon}» к испытанию «{challenge}»? Рейтинг испытания увеличится с учётом его максимума.",
@@ -422,6 +427,7 @@
 			"hint": "Архивные темы больше не влияют на игру, но сохраняют прошлые этапы героя.",
 			"reason-evolution": "Эволюция",
 			"reason-expansion": "Расширение",
+			"reason-theme-limit-exceeded": "Превышен лимит тем",
 			"reason-replacement": "Замена",
 			"title": "Архив тем"
 		},

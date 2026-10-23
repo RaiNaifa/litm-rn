@@ -16,11 +16,18 @@ globalThis.foundry = {
 	applications: { api: { DialogV2: { wait: async () => {} } } },
 };
 
-const { ReleaseNotes, getPendingReleaseNotes } = await import(
-	"../scripts/system/release-notes.js"
+const { ReleaseNotes, getPendingReleaseNotes, renderReleaseNote } =
+	await import("../scripts/system/release-notes.js");
+const { RELEASE_NOTES } = await import(
+	"../scripts/system/release-notes-catalog.js"
 );
 
-async function startWorld(version, initialSettings, afterSnapshot = () => {}) {
+async function startWorld(
+	version,
+	initialSettings,
+	afterSnapshot = () => {},
+	show = async () => false,
+) {
 	const settings = new Map(Object.entries(initialSettings));
 	const writes = [];
 	let onReady;
@@ -32,6 +39,7 @@ async function startWorld(version, initialSettings, afterSnapshot = () => {}) {
 	};
 	globalThis.game = {
 		system: { version },
+		i18n: { localize: (key) => key },
 		user: { id: "gm", isGM: true },
 		users: { activeGM: { id: "gm" } },
 		settings: {
@@ -42,6 +50,7 @@ async function startWorld(version, initialSettings, afterSnapshot = () => {}) {
 			},
 		},
 	};
+	globalThis.foundry.applications.api.DialogV2.wait = show;
 	ReleaseNotes.register();
 	onReady();
 	afterSnapshot(settings);
@@ -57,6 +66,87 @@ test("13.0.0 records the baseline without opening release notes", async () => {
 	assert.deepEqual(writes, [["lastSeenSystemVersion", "13.0.0"]]);
 });
 
+test("13.0.1 shows Fixed notes and an unchecked per-version choice", () => {
+	globalThis.game = { i18n: { lang: "ru", localize: (key) => key } };
+	const html = renderReleaseNote({
+		version: "13.0.1",
+		categories: RELEASE_NOTES["13.0.1"],
+	});
+	assert.match(html, /<h2>13\.0\.1<\/h2>/);
+	assert.match(html, /<h3>Fixed<\/h3>/);
+	assert.match(html, /Исправлен баг/);
+	assert.match(html, /type="checkbox" name="dismissVersion"/);
+	assert.doesNotMatch(html, /checked/);
+});
+
+test("each catalog entry has both translations and supported categories", () => {
+	const categories = new Set([
+		"Added",
+		"Changed",
+		"Deprecated",
+		"Removed",
+		"Fixed",
+		"Security",
+	]);
+	for (const [version, sections] of Object.entries(RELEASE_NOTES)) {
+		assert.match(version, /^\d+\.\d+\.\d+$/);
+		for (const [category, changes] of Object.entries(sections)) {
+			assert.ok(categories.has(category));
+			for (const change of changes) {
+				assert.ok(change.ru?.trim());
+				assert.ok(change.en?.trim());
+			}
+		}
+	}
+});
+
+test("closing without the checkbox shows the release again next time", async () => {
+	let shown = 0;
+	const show = async (config) => {
+		shown++;
+		assert.match(config.content, /<h3>Fixed<\/h3>/);
+		return config.close(null, { element: null });
+	};
+	const settings = { lastSeenSystemVersion: "13.0.0", welcomed: true };
+	const first = await startWorld("13.0.1", settings, () => {}, show);
+	assert.equal(first.settings.get("lastSeenSystemVersion"), "13.0.0");
+	const second = await startWorld("13.0.1", settings, () => {}, show);
+	assert.equal(second.settings.get("lastSeenSystemVersion"), "13.0.0");
+	assert.equal(shown, 2);
+});
+
+test("checking the box marks 13.0.1 as seen", async () => {
+	const show = async (config) => {
+		let onChange;
+		const input = {
+			addEventListener: (_event, callback) => {
+				onChange = callback;
+			},
+		};
+		const checkbox = { querySelector: () => input };
+		const footer = { prepend: () => {} };
+		config.render(null, {
+			element: {
+				querySelector: (selector) =>
+					selector === ".litm--release-notes-checkbox" ? checkbox : footer,
+			},
+		});
+		onChange({ currentTarget: { checked: true } });
+		assert.equal(config.buttons[0].callback(), true);
+		return config.close(null, { element: null });
+	};
+	const { settings } = await startWorld(
+		"13.0.1",
+		{
+			lastSeenSystemVersion: "13.0.0",
+			welcomed: true,
+		},
+		() => {},
+		show,
+	);
+	assert.equal(settings.get("lastSeenSystemVersion"), "13.0.1");
+});
+
 test("a new world on a later version records that version", async () => {
 	const { writes } = await startWorld(
 		"13.2.0",
@@ -66,16 +156,16 @@ test("a new world on a later version records that version", async () => {
 	assert.deepEqual(writes, [["lastSeenSystemVersion", "13.2.0"]]);
 });
 
-test("an older world that skipped 13.0.0 receives a current baseline", async () => {
+test("an older world without a baseline can review 13.0.1", async () => {
 	const { writes } = await startWorld("13.2.0", {
 		lastSeenSystemVersion: "",
 		welcomed: true,
 	});
-	assert.deepEqual(writes, [["lastSeenSystemVersion", "13.2.0"]]);
+	assert.deepEqual(writes, []);
 });
 
-test("skipped releases are selected once, in catalog order", () => {
-	const notes = ["13.1.0", "13.2.0", "13.3.0"].map((version) => ({
+test("skipped releases are sorted by version regardless of catalog order", () => {
+	const notes = ["13.3.0", "13.2.0", "13.1.0"].map((version) => ({
 		version,
 		changes: [version],
 	}));

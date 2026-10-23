@@ -1,3 +1,4 @@
+import { THEME_SLOT_COUNT } from "../../system/constants.js";
 import { localize as t } from "../../utils.js";
 
 class TropeThemeKitReferenceData extends foundry.abstract.DataModel {
@@ -72,7 +73,7 @@ export class TropeData extends foundry.abstract.DataModel {
 				new fields.EmbeddedDataField(TropeThemeKitSlotData),
 				{
 					initial: () =>
-						Array.from({ length: 4 }, () => ({
+						Array.from({ length: THEME_SLOT_COUNT }, () => ({
 							id: foundry.utils.randomID(),
 							mode: "single",
 							options: [],

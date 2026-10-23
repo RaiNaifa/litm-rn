@@ -1,4 +1,5 @@
 import { TropeArtSettings } from "../../apps/trope-art-settings.js";
+import { THEME_SLOT_COUNT } from "../../system/constants.js";
 import { ThemeSources } from "../../system/theme-sources.js";
 import { confirmUnlink } from "../../utils.js";
 
@@ -89,7 +90,7 @@ export class TropeSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 		const editable =
 			this.isEditable && !this.#previewMode && !this.#selectionMode;
 		const sourceSlots = Array.from(
-			{ length: 4 },
+			{ length: THEME_SLOT_COUNT },
 			(_, index) =>
 				system.themeKitSlots[index] ?? {
 					id: `trope-slot-${index}`,
