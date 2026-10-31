@@ -10,6 +10,7 @@ import { getLegacyDefaultItemIconReplacement } from "./item-icons.js";
 import { migrateDocumentSource } from "./keyed-documents.js";
 import { LegacyItemMigration } from "./legacy-item-migration.js";
 import { SharedStorage } from "./shared-storage.js";
+import { recoverDocumentTagRecords } from "./tag-record-recovery.js";
 import { ThemeAdvancement } from "./theme-advancement.js";
 import {
 	repairCharacterThemeSlots,
@@ -58,18 +59,12 @@ export class WorldMigrations {
 	static async #runPending() {
 		let version =
 			Number(game.settings.get(SYSTEM_ID, SCHEMA_VERSION_SETTING)) || 0;
+		const repaired = await WorldMigrations.#repairTagRecords();
 		if (version >= CURRENT_DATA_SCHEMA_VERSION) {
-			// TODO(system 14): Remove this recovery path with the schema-4 repair.
-			if (
-				game.actors.invalidDocumentIds.size ||
-				game.items.invalidDocumentIds.size
-			) {
-				const repaired = await WorldMigrations.#repairTagRecords();
-				if (repaired)
-					ui.notifications.info(
-						"Legend in the Mist: damaged tag data restored. Refresh the page to load the repaired documents.",
-					);
-			}
+			if (repaired)
+				ui.notifications.info(
+					game.i18n.localize("Litm.ui.tag-records-recovered"),
+				);
 			await WorldMigrations.#repairCharacterThemeSlots();
 			return;
 		}
@@ -106,7 +101,6 @@ export class WorldMigrations {
 
 		// TODO(system 14): Remove this migration block with #repairTagRecords.
 		if (version < 4) {
-			await WorldMigrations.#repairTagRecords();
 			await game.settings.set(SYSTEM_ID, SCHEMA_VERSION_SETTING, 4);
 			version = 4;
 		}
@@ -199,7 +193,7 @@ export class WorldMigrations {
 		}
 	}
 
-	/** Restore blank tag names and damaged Fellowship records in raw world documents. */
+	/** Persist recovered tag records, including items on actors that failed to load. */
 	// TODO(system 14): Remove this method with its call and import above.
 	static async #repairTagRecords() {
 		const names = {
@@ -218,26 +212,80 @@ export class WorldMigrations {
 						? names.tag
 						: names.theme,
 		});
+		const repairedSource = (raw, documentName) => {
+			const source = raw.flags?.[SYSTEM_ID]?.keyedCollectionsPersistencePending
+				? migrateDocumentSource(raw, documentName)
+				: foundry.utils.deepClone(raw);
+			recoverDocumentTagRecords(source, documentName);
+			if (documentName === "Item" && source.type === "fellowship")
+				ensureFellowshipTagRecords(source.system, foundry.utils.randomID, {
+					theme: source.name,
+					power: names.power,
+					weakness: names.weakness,
+					draft: names.tag,
+				});
+			restoreBlankTagNames(
+				source.system,
+				documentName === "Actor" ? names : itemNames(source),
+			);
+			return source;
+		};
+		const updatesFor = (raw, source) => {
+			const flags = source.flags?.[SYSTEM_ID];
+			if (
+				!flags?.tagRecordRecovery?.pending &&
+				!flags?.keyedCollectionsPersistencePending &&
+				JSON.stringify(raw.system) === JSON.stringify(source.system)
+			)
+				return null;
+			const backup = flags?.tagRecordsBackup ?? {
+				system: foundry.utils.deepClone(raw.system),
+			};
+			const updates = {
+				_id: source._id,
+				system: source.system,
+				[`flags.${SYSTEM_ID}.tagRecordsBackup`]: backup,
+				[`flags.${SYSTEM_ID}.tagRecordRecovery`]: {
+					...flags?.tagRecordRecovery,
+					version: 1,
+					pending: false,
+				},
+			};
+			if (flags?.keyedCollectionsPersistencePending) {
+				updates[`flags.${SYSTEM_ID}.keyedCollectionsPersistencePending`] =
+					false;
+				updates[`flags.${SYSTEM_ID}.keyedCollectionsVersion`] = 1;
+			}
+			if (flags?.roteLink)
+				updates[`flags.${SYSTEM_ID}.roteLink`] = flags.roteLink;
+			return updates;
+		};
 		let actorsRepaired = 0;
 		let itemsRepaired = 0;
-		for (const actor of game.actors._source) {
-			const system = foundry.utils.deepClone(actor.system);
-			if (restoreBlankTagNames(system, names)) {
-				await CONFIG.Actor.documentClass.updateDocuments(
-					[{ _id: actor._id, system }],
-					{ litmCollectionMigration: true, diff: false },
-				);
+		const repairActor = async (actor, synthetic = null) => {
+			const source = repairedSource(actor, "Actor");
+			const actorUpdate = updatesFor(actor, source);
+			if (actorUpdate) {
+				const options = { litmCollectionMigration: true, diff: false };
+				if (synthetic) await synthetic.update(actorUpdate, options);
+				else
+					await CONFIG.Actor.documentClass.updateDocuments(
+						[actorUpdate],
+						options,
+					);
 				actorsRepaired += 1;
 			}
 			const embeddedUpdates = [];
-			for (const item of actor.items ?? []) {
-				const itemSystem = foundry.utils.deepClone(item.system);
-				if (!restoreBlankTagNames(itemSystem, itemNames(item))) continue;
-				embeddedUpdates.push({ _id: item._id, system: itemSystem });
+			for (const item of source.items ?? []) {
+				const raw = actor.items?.find((entry) => entry._id === item._id);
+				const update = updatesFor(raw, repairedSource(item, "Item"));
+				if (update) embeddedUpdates.push(update);
 			}
 			if (embeddedUpdates.length) {
 				const parent =
-					game.actors.get(actor._id) ?? game.actors.getInvalid(actor._id);
+					synthetic ??
+					game.actors.get(actor._id) ??
+					game.actors.getInvalid(actor._id);
 				if (!parent)
 					throw new Error(`Cannot repair items of actor ${actor._id}`);
 				await CONFIG.Item.documentClass.updateDocuments(embeddedUpdates, {
@@ -247,24 +295,26 @@ export class WorldMigrations {
 				});
 				itemsRepaired += embeddedUpdates.length;
 			}
+		};
+		for (const actor of game.actors._source) await repairActor(actor);
+		for (const scene of game.scenes) {
+			for (const token of scene.tokens) {
+				if (token.actorLink || !token.actor) continue;
+				// Use an isolated snapshot because saving the synthetic Actor updates
+				// its live source before the embedded Item repairs are processed.
+				await repairActor(
+					foundry.utils.deepClone(token.actor._source),
+					token.actor,
+				);
+			}
 		}
 		for (const item of game.items._source) {
-			const system = foundry.utils.deepClone(item.system);
-			const before = JSON.stringify(system);
-			if (item.type === "fellowship") {
-				ensureFellowshipTagRecords(system, foundry.utils.randomID, {
-					theme: item.name,
-					power: names.power,
-					weakness: names.weakness,
-					draft: names.tag,
-				});
-			}
-			restoreBlankTagNames(system, itemNames(item));
-			if (JSON.stringify(system) === before) continue;
-			await CONFIG.Item.documentClass.updateDocuments(
-				[{ _id: item._id, system }],
-				{ litmCollectionMigration: true, diff: false },
-			);
+			const update = updatesFor(item, repairedSource(item, "Item"));
+			if (!update) continue;
+			await CONFIG.Item.documentClass.updateDocuments([update], {
+				litmCollectionMigration: true,
+				diff: false,
+			});
 			itemsRepaired += 1;
 		}
 		info(

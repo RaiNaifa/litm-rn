@@ -568,6 +568,107 @@ console.log(
 	"All six real data models load and round-trip; legacy limits and secrets gain stable IDs.",
 );
 
+// Foundry JSON imports replace the destination with recursive:false.
+// Imported collection snapshots describe the source actor, not the empty destination.
+const importedCharacter = new CharacterData({
+	themes: Array.from({ length: 4 }, (_, index) => ({
+		id: `import-theme-${index}`,
+		name: `Imported theme ${index + 1}`,
+		isEmpty: false,
+		themeTag: {
+			id: `${index}aaaaaaaaaaaaaaa`,
+			name: `Imported title ${index + 1}`,
+			type: "themeTag",
+		},
+		powerTags: [
+			{
+				id: `${index}bbbbbbbbbbbbbbb`,
+				name: `Imported power ${index + 1}`,
+				type: "powerTag",
+			},
+		],
+		weaknessTags: [
+			{
+				id: `${index}ccccccccccccccc`,
+				name: `Imported weakness ${index + 1}`,
+				type: "weaknessTag",
+			},
+		],
+	})),
+});
+importedCharacter.updateSource({
+	themeArchive: [
+		{
+			id: "archived-theme-one",
+			archivedAt: 123456789,
+			reason: "replacement",
+			theme: cloneCollection(importedCharacter.toObject().themes[0]),
+		},
+	],
+});
+const importOptions = { diff: false, recursive: false, noHook: true };
+for (const importedSystem of [
+	importedCharacter.toObject(),
+	JSON.parse(JSON.stringify(importedCharacter.toObject())),
+	structuredClone(importedCharacter._source),
+]) {
+	const destination = new CharacterData({});
+	destination.updateSource(
+		normalizeThemeSlots(destination.themes, destination.themeArchive),
+	);
+	assert.ok(destination.themes.every((theme) => theme.isEmpty));
+	const destinationDocument = {
+		system: destination,
+		_source: { system: destination._source },
+	};
+	const originalImport = JSON.stringify(importedSystem);
+	const replacement = prepareKeyedDocumentUpdate(
+		destinationDocument,
+		{ system: importedSystem },
+		importOptions,
+	);
+	assert.deepEqual(replacement.system.themes, importedCharacter._source.themes);
+	assert.deepEqual(
+		replacement.system.themeArchive,
+		importedCharacter._source.themeArchive,
+	);
+	assert.equal(JSON.stringify(importedSystem), originalImport);
+	// Document.update and static updateDocuments both pass through the adapter.
+	assert.deepEqual(
+		prepareKeyedDocumentUpdate(destinationDocument, replacement, importOptions),
+		replacement,
+	);
+	destination.updateSource(replacement.system, { recursive: false });
+	const reloaded = new CharacterData(structuredClone(destination._source));
+	assert.deepEqual(reloaded.toObject(), importedCharacter.toObject());
+	assert.equal(reloaded.themes.filter((theme) => !theme.isEmpty).length, 4);
+	assert.equal(reloaded.themeArchive.length, 1);
+	assert.deepEqual(
+		reloaded.themeArchive[0].theme,
+		importedCharacter.themeArchive[0].theme,
+	);
+	// Re-importing must also clear removed tags and formerly populated text.
+	const changed = importedCharacter.toObject();
+	changed.themes[0].powerTags.pop();
+	changed.themes[0].note = "";
+	changed.themeArchive = [];
+	destination.updateSource({
+		[`themes.${collectionKey("import-theme-0")}.value.note`]: "Old note",
+	});
+	const nextImport = prepareKeyedDocumentUpdate(
+		destinationDocument,
+		{ system: changed },
+		importOptions,
+	);
+	destination.updateSource(nextImport.system, { recursive: false });
+	assert.equal(destination.themes[0].powerTags.length, 0);
+	assert.equal(destination.themes[0].note, "");
+	assert.equal(destination.themeArchive.length, 0);
+}
+console.log(
+	"JSON import restores all four themes, the theme archive and nested tags, including repeated imports and archive removal.",
+);
+
 CONFIG.Actor.dataModels.challenge = ChallengeData;
 CONFIG.Item.dataModels.story = StoryThemeData;
 const importedToken = migrateTokenSource({

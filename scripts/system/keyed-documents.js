@@ -6,6 +6,26 @@ import {
 	nestedSchema,
 	trackCollection,
 } from "../data/keyed-collections.js";
+import { recoverDocumentTagRecords } from "./tag-record-recovery.js";
+
+let validatingTagWrites = 0;
+
+function hasArrayCollections(field, value) {
+	if (!value || typeof value !== "object") return false;
+	if (field instanceof KeyedCollectionField) {
+		if (Array.isArray(value)) return true;
+		return Object.values(value).some((entry) =>
+			hasArrayCollections(field.collectionElement, entry?.value),
+		);
+	}
+	const schema = nestedSchema(field);
+	return Boolean(
+		schema &&
+			Object.entries(schema.fields).some(([name, child]) =>
+				hasArrayCollections(child, value[name]),
+			),
+	);
+}
 
 function plain(value) {
 	return value?.toObject instanceof Function ? value.toObject() : value;
@@ -248,6 +268,10 @@ export function prepareKeyedDocumentUpdate(document, changes, options = {}) {
 	for (const [path, value] of Object.entries(changes)) {
 		const resolved = resolveKeyedPath(document, path);
 		if (!resolved?.field) updates[resolved?.path ?? path] = value;
+		// JSON imports replace supplied fields in full; their snapshots belong to
+		// the imported document and cannot describe edits to the destination.
+		else if (options.recursive === false)
+			updates[resolved.path] = serialize(resolved.field, value);
 		else
 			rewriteNode(
 				resolved.field,
@@ -262,6 +286,52 @@ export function prepareKeyedDocumentUpdate(document, changes, options = {}) {
 
 function KeyedDocumentMixin(Base) {
 	return class extends Base {
+		/** Recover damaged saved tag metadata before document validation runs. */
+		_initializeSource(source, options) {
+			if (!validatingTagWrites && !options?.litmSkipTagRecovery)
+				recoverDocumentTagRecords(source, this.constructor.documentName);
+			const schema =
+				CONFIG[this.constructor.documentName]?.dataModels?.[source.type]
+					?.schema;
+			if (
+				source.flags?.["litm-rn"]?.keyedCollectionsVersion === 1 &&
+				schema &&
+				hasArrayCollections(schema, source.system)
+			) {
+				source.flags ??= {};
+				source.flags["litm-rn"] ??= {};
+				source.flags["litm-rn"].keyedCollectionsPersistencePending = true;
+			}
+			return super._initializeSource(source, options);
+		}
+
+		/** Reconnect imported tag Rotes to this actor and its embedded Story Themes. */
+		async importFromJSON(json) {
+			if (this.documentName !== "Actor") return super.importFromJSON(json);
+			const data = JSON.parse(json);
+			recoverDocumentTagRecords(data, "Actor");
+			const sourceUuid =
+				data._stats?.exportSource?.uuid ??
+				(data._id ? `Actor.${data._id}` : null);
+			if (sourceUuid && sourceUuid !== this.uuid && Array.isArray(data.items)) {
+				const owners = new Map([[sourceUuid, this.uuid]]);
+				for (const item of data.items) {
+					if (item.type !== "story" || !item._id) continue;
+					owners.set(
+						`${sourceUuid}.Item.${item._id}`,
+						`${this.uuid}.Item.${item._id}`,
+					);
+				}
+				for (const item of data.items) {
+					if (item.type !== "rote") continue;
+					const link = item.flags?.["litm-rn"]?.roteLink;
+					if (link && owners.has(link.ownerUuid))
+						link.ownerUuid = owners.get(link.ownerUuid);
+				}
+			}
+			return super.importFromJSON(JSON.stringify(data));
+		}
+
 		/** Persist keyed storage immediately for new documents and legacy imports. */
 		async _preCreate(data, options, user) {
 			const allowed = await super._preCreate(data, options, user);
@@ -273,6 +343,7 @@ function KeyedDocumentMixin(Base) {
 			this.updateSource({
 				system: source.system,
 				"flags.litm-rn.keyedCollectionsVersion": 1,
+				"flags.litm-rn.keyedCollectionsPersistencePending": false,
 			});
 			if (source.items) {
 				this.updateSource({
@@ -283,6 +354,7 @@ function KeyedDocumentMixin(Base) {
 							"litm-rn": {
 								...item.flags?.["litm-rn"],
 								keyedCollectionsVersion: 1,
+								keyedCollectionsPersistencePending: false,
 							},
 						},
 					})),
@@ -300,6 +372,11 @@ function KeyedDocumentMixin(Base) {
 				);
 			}
 			return result;
+		}
+
+		/** Send native keyed storage over sockets; toObject retains the public array API. */
+		toJSON() {
+			return foundry.utils.deepClone(this._source);
 		}
 
 		/** Translate collection operations before Foundry cleans their payloads. */
@@ -324,10 +401,84 @@ function KeyedDocumentMixin(Base) {
 			});
 			return super.updateDocuments(translated, options);
 		}
+
+		/** Reject incomplete tag records after the core has cleaned pending writes. */
+		static async _preUpdateOperation(documents, operation, user) {
+			const allowed = await super._preUpdateOperation(
+				documents,
+				operation,
+				user,
+			);
+			if (allowed === false || operation.litmCollectionMigration)
+				return allowed;
+			const updates = new Map(
+				operation.updates.map((change) => [change._id, change]),
+			);
+			for (const document of documents) {
+				const change = updates.get(document.id);
+				if (!change) continue;
+				if (operation.recursive === false && change.system) {
+					if (
+						change.flags?.["litm-rn"]?.keyedCollectionsPersistencePending ||
+						document.flags?.["litm-rn"]?.keyedCollectionsPersistencePending
+					) {
+						change.flags ??= {};
+						change.flags["litm-rn"] ??= {};
+						change.flags["litm-rn"].keyedCollectionsPersistencePending = false;
+					}
+					for (const item of change.items ?? []) {
+						if (item.flags?.["litm-rn"]?.keyedCollectionsPersistencePending)
+							item.flags["litm-rn"].keyedCollectionsPersistencePending = false;
+					}
+				}
+				const paths = Object.keys(change);
+				const tagSystemChanged =
+					["character", "story", "fellowship", "themekit"].includes(
+						document.type,
+					) && paths.some((path) => /^(?:==|-=)?system(?:\.|$)/.test(path));
+				const itemsChanged =
+					document.documentName === "Actor" &&
+					paths.some((path) => /^(?:==|-=)?items(?:\.|$)/.test(path));
+				if (!tagSystemChanged && !itemsChanged) continue;
+				validatingTagWrites += 1;
+				try {
+					const candidate = this.fromSource(
+						foundry.utils.deepClone(document._source),
+						{
+							strict: true,
+							parent: document.parent,
+							pack: document.pack,
+							litmSkipTagRecovery: true,
+						},
+					);
+					candidate.updateSource(foundry.utils.deepClone(change), {
+						...operation,
+						dryRun: false,
+					});
+					candidate.system.validate?.({ strict: true });
+					for (const item of candidate.items ?? [])
+						item.system.validate?.({ strict: true });
+				} finally {
+					validatingTagWrites -= 1;
+				}
+			}
+			return allowed;
+		}
 	};
 }
 
 function ensureCollectionMigration(document, changes, options) {
+	if (
+		document.flags?.["litm-rn"]?.keyedCollectionsPersistencePending &&
+		!options.litmCollectionMigration &&
+		options.recursive !== false &&
+		Object.keys(changes).some(
+			(path) => resolveKeyedPath(document, path)?.collection,
+		)
+	)
+		throw new Error(
+			game.i18n.localize("Litm.ui.collection-storage-repair-pending"),
+		);
 	if (
 		options.litmCollectionMigration ||
 		game.litm?.worldDataMigrationRunning ||

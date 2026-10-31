@@ -79,6 +79,19 @@ test("13.0.1 shows Fixed notes and an unchecked per-version choice", () => {
 	assert.doesNotMatch(html, /checked/);
 });
 
+test("upgrading from 13.0.1 shows the new 13.0.2 fixes", () => {
+	globalThis.game = { i18n: { lang: "ru", localize: (key) => key } };
+	const pending = getPendingReleaseNotes("13.0.1", "13.0.2");
+	assert.deepEqual(
+		pending.map(({ version }) => version),
+		["13.0.2"],
+	);
+	assert.match(
+		renderReleaseNote(pending[0]),
+		/Исправлено исчезновение тем персонажа/,
+	);
+});
+
 test("each catalog entry has both translations and supported categories", () => {
 	const categories = new Set([
 		"Added",

@@ -687,7 +687,7 @@ export class ThemeCard extends CardReader {
 		const withRote = (tag) => {
 			const rote = getLinkedRote(this.actor, tag?.id);
 			return {
-				...tag,
+				...(tag?.toObject ? tag.toObject() : tag),
 				hasRote: Boolean(rote),
 				hasActiveRote: rote?.system.isActive === true,
 			};
@@ -782,7 +782,8 @@ export class ThemeCard extends CardReader {
 				if (!el.name || !el.name.startsWith(prefix)) continue;
 				if (changed && el.name !== changed) continue;
 				const path = el.name.slice(prefix.length);
-				if (!path || path === "note") continue;
+				if (!path || path === "note" || /(?:^|\.)(?:id|type)$/.test(path))
+					continue;
 
 				let value;
 				if (el.type === "checkbox") {
@@ -918,7 +919,7 @@ export class ThemeCard extends CardReader {
 		const data = this.actor.toObject();
 		const themes = data.system.themes || [];
 		Object.assign(themes[this.themeIndex], changes);
-		await this.actor.update({ "system.themes": themes }, { validate: false });
+		await this.actor.update({ "system.themes": themes });
 	}
 
 	_onRender(context, options) {

@@ -94,8 +94,6 @@
 				data-placeholder="{{localize 'Litm.ui.name-power'}}">{{theme.themeTag.name}}</span>
 			<input type="hidden" name="system.themes.{{themeIndex}}.themeTag.name"
 				id="title-{{themeIndex}}" value="{{theme.themeTag.name}}" />
-			<input type="hidden" name="system.themes.{{themeIndex}}.themeTag.id" value="{{theme.themeTag.id}}">
-			<input type="hidden" name="system.themes.{{themeIndex}}.themeTag.type" value="{{theme.themeTag.type}}">
 			<label class="litm--tc-scratch-label">
 				<input class="litm--scratch litm--tc-scratch litm--tc-scratch--lg" type="checkbox"
 					name="system.themes.{{themeIndex}}.themeTag.isScratched"
@@ -122,8 +120,6 @@
 							data-placeholder="{{localize 'Litm.ui.name-power'}}">{{tag.name}}</span>
 						<input type="hidden" name="system.themes.{{@root.themeIndex}}.powerTags.{{idx}}.name"
 							id="pname-{{@root.themeIndex}}-{{idx}}" value="{{tag.name}}" />
-						<input type="hidden" name="system.themes.{{@root.themeIndex}}.powerTags.{{idx}}.type" value="{{tag.type}}" />
-						<input type="hidden" name="system.themes.{{@root.themeIndex}}.powerTags.{{idx}}.id" value="{{tag.id}}" />
 						<label class="litm--tc-scratch-label">
 							<input class="litm--scratch litm--tc-scratch" type="checkbox"
 								name="system.themes.{{@root.themeIndex}}.powerTags.{{idx}}.isScratched"
@@ -174,8 +170,6 @@
 								data-placeholder="{{localize 'Litm.ui.name-weakness'}}">{{tag.name}}</span>
 							<input type="hidden" name="system.themes.{{@root.themeIndex}}.weaknessTags.{{idx}}.name"
 								id="wname-{{@root.themeIndex}}-{{idx}}" value="{{tag.name}}" />
-							<input type="hidden" name="system.themes.{{@root.themeIndex}}.weaknessTags.{{idx}}.type" value="{{tag.type}}" />
-							<input type="hidden" name="system.themes.{{@root.themeIndex}}.weaknessTags.{{idx}}.id" value="{{tag.id}}" />
 							<input type="hidden" name="system.themes.{{@root.themeIndex}}.weaknessTags.{{idx}}.isScratched" data-dtype="Boolean" value="{{tag.isScratched}}" />
 							<button type="button" class="litm--tc-remove litm--tc-remove--weakness" data-click="remove-weakness-tag" data-id="{{tag.id}}"
 								data-tooltip="{{localize 'Litm.ui.remove-tag'}}"><i class="fas fa-times"></i></button>

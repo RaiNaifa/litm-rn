@@ -1,3 +1,4 @@
+import { cloneCollection } from "../../data/keyed-collections.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
 import { resolveKeyedPath } from "../../system/keyed-documents.js";
@@ -345,7 +346,7 @@ export class StoryThemeSheet extends HandlebarsApplicationMixin(
 			id: foundry.utils.randomID(),
 		};
 
-		const tags = this.system[`${fixedType}s`];
+		const tags = cloneCollection(this.system[`${fixedType}s`]);
 		tags.push(item);
 
 		await this.item.update({ [`system.${fixedType}s`]: tags });

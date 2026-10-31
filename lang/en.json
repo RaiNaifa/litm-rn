@@ -799,6 +799,8 @@
 			"name-special-description": "Describe your Special",
 			"name-quintessence-description": "Describe your Quintessence",
 			"name-tag": "Name your Tag",
+			"tag-records-recovered": "Damaged tags have been restored. The original data has been backed up.",
+			"collection-storage-repair-pending": "Collection storage repair is pending. Reload the world as the active GM and wait for the migration to finish before editing tags.",
 			"token-hud-effect-placeholder": "Enter tag or status-x",
 			"name-theme-tag": "Name your Title Tag",
 			"name-threat": "Describe your Threat as it will be using during Establishment.",

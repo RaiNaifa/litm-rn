@@ -587,7 +587,7 @@ export async function syncTagNameFromRote(rote) {
 			if (!tag) continue;
 			if (tag.name !== rote.name) {
 				tag.name = rote.name;
-				await owner.update({ "system.themes": themes }, { validate: false });
+				await owner.update({ "system.themes": themes });
 			}
 			refreshRoteOwnerViews(owner);
 			return;

@@ -63,8 +63,6 @@
 			<span class="litm--tc-title-name{{#if system.themeTag.isScratched}} scratched{{/if}}" contenteditable="{{#unless system.themeTag.hasWorldLink}}true{{else}}false{{/unless}}"
 				{{#unless system.themeTag.hasWorldLink}}data-input="story-title"{{else}}data-tooltip="{{localize 'Litm.rote.world-tag-name-locked'}}"{{/unless}}>{{system.themeTag.name}}</span>
 			<input type="hidden" id="story-title" name="system.themeTag.name" value="{{system.themeTag.name}}" />
-			<input type="hidden" name="system.themeTag.id" value="{{system.themeTag.id}}" />
-			<input type="hidden" name="system.themeTag.type" value="{{system.themeTag.type}}" />
 			<label class="litm--tc-scratch-label">
 				<input class="litm--scratch litm--tc-scratch litm--tc-scratch--lg" type="checkbox"
 					name="system.themeTag.isScratched" data-dtype="Boolean" {{checked system.themeTag.isScratched}} />
@@ -101,8 +99,6 @@
 						<span class="litm--tc-tag-name{{#if tag.isScratched}} scratched{{/if}}" contenteditable="{{#unless tag.hasWorldLink}}true{{else}}false{{/unless}}"
 							{{#unless tag.hasWorldLink}}data-input="story-power-{{idx}}" data-placeholder="{{localize 'Litm.ui.name-power'}}"{{else}}data-tooltip="{{localize 'Litm.rote.world-tag-name-locked'}}"{{/unless}}>{{tag.name}}</span>
 						<input type="hidden" id="story-power-{{idx}}" name="system.powerTags.{{idx}}.name" value="{{tag.name}}" />
-						<input type="hidden" name="system.powerTags.{{idx}}.type" value="{{tag.type}}" />
-						<input type="hidden" name="system.powerTags.{{idx}}.id" value="{{tag.id}}" />
 						<label class="litm--tc-scratch-label">
 							<input class="litm--scratch litm--tc-scratch" type="checkbox"
 								name="system.powerTags.{{idx}}.isScratched" data-dtype="Boolean" {{checked tag.isScratched}} />
@@ -130,8 +126,6 @@
 							<span class="litm--tc-weakness-name" contenteditable="true"
 								data-input="story-weakness-{{idx}}" data-placeholder="{{localize 'Litm.ui.name-weakness'}}">{{tag.name}}</span>
 							<input type="hidden" id="story-weakness-{{idx}}" name="system.weaknessTags.{{idx}}.name" value="{{tag.name}}" />
-							<input type="hidden" name="system.weaknessTags.{{idx}}.type" value="{{tag.type}}" />
-							<input type="hidden" name="system.weaknessTags.{{idx}}.id" value="{{tag.id}}" />
 							<input type="hidden" name="system.weaknessTags.{{idx}}.isScratched" data-dtype="Boolean" value="{{tag.isScratched}}" />
 							<button type="button" class="litm--tc-remove litm--tc-remove--weakness"
 								data-click="remove-weakness-tag" data-id="{{tag.id}}"

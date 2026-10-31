@@ -1,5 +1,21 @@
 // Add each release once.
 export const RELEASE_NOTES = {
+	"13.0.2": {
+		Fixed: [
+			{
+				ru: "Исправлено исчезновение тем персонажа после редактирования тегов и обновления страницы.",
+				en: "Fixed character themes disappearing after editing tags and reloading.",
+			},
+			{
+				ru: "Исправлены ошибки загрузки персонажей и Тем истории из-за повреждённых тегов. Добавлено автоматическое исправление повреждённых тегов.",
+				en: "Fixed characters and Story Themes failing to load due to damaged tags. Added automatic repair of damaged tags.",
+			},
+			{
+				ru: "Исправлен импорт персонажей и предметов: заполненные темы, архив и другие поля больше не сбрасываются.",
+				en: "Fixed character and Item imports: populated themes, the archive, and other fields are no longer reset.",
+			},
+		],
+	},
 	"13.0.1": {
 		Fixed: [
 			{

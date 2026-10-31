@@ -32,7 +32,7 @@ globalThis.foundry = {
 		deepClone: clone,
 		randomID: (() => {
 			let id = 0;
-			return () => `generated-${++id}`;
+			return () => `id${String(++id).padStart(14, "0")}`;
 		})(),
 		escapeHTML: (value) => String(value),
 	},
@@ -44,6 +44,9 @@ const { migrateDocumentSource } = await import(
 );
 const { ensureFellowshipTagRecords, restoreBlankTagNames } = await import(
 	"../scripts/system/fellowship-tag-records.js"
+);
+const { recoverDocumentTagRecords } = await import(
+	"../scripts/system/tag-record-recovery.js"
 );
 const { applyUpdate } = await import("../scripts/system/shared-storage.js");
 const tagField = new SchemaField({ id: new Field(), name: new Field() });
@@ -190,9 +193,11 @@ function world(
 				fellowship: { schema: fellowshipSchema },
 			},
 			documentClass: {
-				async updateDocuments(updates) {
+				async updateDocuments(updates, options = {}) {
 					for (const update of updates)
-						await game.items.get(update._id).update(update);
+						await (options.parent?.items ?? game.items)
+							.get(update._id)
+							.update(update);
 				},
 			},
 		},
@@ -218,6 +223,7 @@ globalThis.__migrationServices = {
 	ensureFellowshipTagRecords,
 	migrateDocumentSource,
 	restoreBlankTagNames,
+	recoverDocumentTagRecords,
 	LegacyItemMigration: {
 		async archiveAndRemoveItems() {
 			events.push("legacy-archive");
@@ -289,7 +295,9 @@ test("schema 2 migration persists world and embedded collections with public bac
 			{
 				id: "theme",
 				name: "Theme",
-				powerTags: [{ id: "power", name: "Strong" }],
+				powerTags: [
+					{ id: "pppppppppppppppp", name: "Strong", type: "powerTag" },
+				],
 			},
 		],
 		backpackTags: [],
@@ -297,7 +305,15 @@ test("schema 2 migration persists world and embedded collections with public bac
 	const embedded = new FakeDocument(
 		"story",
 		"story",
-		{ powerTags: [{ id: "story-tag", name: "Story" }] },
+		{
+			powerTags: [
+				{
+					id: "ssssssssssssssss",
+					name: "Story",
+					type: "powerTag",
+				},
+			],
+		},
 		"Item",
 	);
 	embedded.parent = actor;
@@ -305,7 +321,12 @@ test("schema 2 migration persists world and embedded collections with public bac
 	const fellowship = new FakeDocument(
 		"group",
 		"fellowship",
-		{ powerTags: [{ id: "fellow-tag", name: "Together" }], members: [] },
+		{
+			powerTags: [
+				{ id: "ffffffffffffffff", name: "Together", type: "powerCrispy" },
+			],
+			members: [],
+		},
 		"Item",
 	);
 	const settings = world(2, { actors: [actor], items: [fellowship] });
@@ -315,17 +336,19 @@ test("schema 2 migration persists world and embedded collections with public bac
 	assert.equal(Array.isArray(actor._source.system.themes), false);
 	assert.equal(
 		actor._source.system.themes[collectionKey("theme")].value.powerTags[
-			collectionKey("power")
+			collectionKey("pppppppppppppppp")
 		].value.name,
 		"Strong",
 	);
 	assert.deepEqual(actor.flags["litm-rn"].keyedCollectionsBackup, before);
 	assert.equal(
-		embedded._source.system.powerTags[collectionKey("story-tag")].value.name,
+		embedded._source.system.powerTags[collectionKey("ssssssssssssssss")].value
+			.name,
 		"Story",
 	);
 	assert.equal(
-		fellowship._source.system.powerTags[collectionKey("fellow-tag")].value.name,
+		fellowship._source.system.powerTags[collectionKey("ffffffffffffffff")].value
+			.name,
 		"Together",
 	);
 	assert.ok(actor.writes[0].options.litmCollectionMigration);
@@ -338,7 +361,9 @@ test("schema 2 migration persists world and embedded collections with public bac
 test("a failed schema 3 document write retains the schema checkpoint and successful backups on retry", async () => {
 	const first = new FakeDocument("first", "character", {
 		themes: [],
-		backpackTags: [{ id: "tag", name: "Original" }],
+		backpackTags: [
+			{ id: "tttttttttttttttt", name: "Original", type: "backpack" },
+		],
 	});
 	const second = new FakeDocument("second", "character", {
 		themes: [],
@@ -349,8 +374,9 @@ test("a failed schema 3 document write retains the schema checkpoint and success
 	await assert.rejects(WorldMigrations.run(), /document write failed/);
 	assert.equal(settings.get("dataSchemaVersion"), 2);
 	const backup = clone(first.flags["litm-rn"].keyedCollectionsBackup);
-	first._source.system.backpackTags[collectionKey("tag")].value.name =
-		"After migration";
+	first._source.system.backpackTags[
+		collectionKey("tttttttttttttttt")
+	].value.name = "After migration";
 	second.fail = false;
 	await WorldMigrations.run();
 	assert.equal(settings.get("dataSchemaVersion"), 4);
@@ -369,7 +395,9 @@ test("unlinked synthetic actors and their Items persist despite inherited migrat
 	);
 	const synthetic = new FakeDocument("token-hero", "character", {
 		themes: [],
-		backpackTags: [{ id: "variant", name: "Token only" }],
+		backpackTags: [
+			{ id: "vvvvvvvvvvvvvvvv", type: "backpack", name: "Token only" },
+		],
 	});
 	synthetic.isToken = true;
 	synthetic.token = synthetic.parent = { delta: { _source: { flags: {} } } };
@@ -383,7 +411,11 @@ test("unlinked synthetic actors and their Items persist despite inherited migrat
 	const embedded = new FakeDocument(
 		"variant-story",
 		"story",
-		{ powerTags: [{ id: "variant-story-tag", name: "Variant" }] },
+		{
+			powerTags: [
+				{ id: "ssssssssssssssss", type: "powerTag", name: "Variant" },
+			],
+		},
 		"Item",
 	);
 	embedded.parent = synthetic;
@@ -408,21 +440,22 @@ test("unlinked synthetic actors and their Items persist despite inherited migrat
 	await WorldMigrations.run();
 	assert.equal(settings.get("dataSchemaVersion"), 4);
 	assert.equal(
-		synthetic._source.system.backpackTags[collectionKey("variant")].value.name,
+		synthetic._source.system.backpackTags[collectionKey("vvvvvvvvvvvvvvvv")]
+			.value.name,
 		"Token only",
 	);
 	assert.equal(
-		embedded._source.system.powerTags[collectionKey("variant-story-tag")].value
+		embedded._source.system.powerTags[collectionKey("ssssssssssssssss")].value
 			.name,
 		"Variant",
 	);
 	assert.deepEqual(
 		synthetic._source.flags["litm-rn"].keyedCollectionsBackup.backpackTags,
-		[{ id: "variant", name: "Token only" }],
+		[{ id: "vvvvvvvvvvvvvvvv", type: "backpack", name: "Token only" }],
 	);
 	assert.deepEqual(
 		embedded._source.flags["litm-rn"].keyedCollectionsBackup.powerTags,
-		[{ id: "variant-story-tag", name: "Variant" }],
+		[{ id: "ssssssssssssssss", type: "powerTag", name: "Variant" }],
 	);
 	assert.equal(actor.writes.length, 0);
 });
@@ -430,7 +463,13 @@ test("unlinked synthetic actors and their Items persist despite inherited migrat
 test("retrying a partly migrated scene preserves the first synthetic actor backup", async () => {
 	const first = new FakeDocument("first-token", "character", {
 		themes: [],
-		backpackTags: [{ id: "variant", name: "Original token value" }],
+		backpackTags: [
+			{
+				id: "vvvvvvvvvvvvvvvv",
+				type: "backpack",
+				name: "Original token value",
+			},
+		],
 	});
 	first.isToken = true;
 	first.token = first.parent = { delta: { _source: { flags: {} } } };
@@ -454,8 +493,9 @@ test("retrying a partly migrated scene preserves the first synthetic actor backu
 	await assert.rejects(WorldMigrations.run(), /document write failed/);
 	assert.equal(settings.get("dataSchemaVersion"), 2);
 	const backup = clone(first.flags["litm-rn"].keyedCollectionsBackup);
-	first._source.system.backpackTags[collectionKey("variant")].value.name =
-		"New edit during retry";
+	first._source.system.backpackTags[
+		collectionKey("vvvvvvvvvvvvvvvv")
+	].value.name = "New edit during retry";
 	second.fail = false;
 	await WorldMigrations.run();
 	assert.deepEqual(first.flags["litm-rn"].keyedCollectionsBackup, backup);
@@ -465,19 +505,19 @@ test("retrying a partly migrated scene preserves the first synthetic actor backu
 
 test("schema 4 repairs invalid tag documents without advancing the version", async () => {
 	const actor = new FakeDocument("hero", "character", {
-		backpackTags: [{ id: "tag", type: "backpack", name: "" }],
+		backpackTags: [{ id: "tttttttttttttttt", type: "backpack", name: "" }],
 	});
 	const fellowship = new FakeDocument(
 		"group",
 		"fellowship",
 		{
-			themeTag: { id: "theme", type: "themeCrispy", name: "" },
+			themeTag: { id: "hhhhhhhhhhhhhhhh", type: "themeCrispy", name: "" },
 			powerTags: {
-				[collectionKey("power")]: {
-					id: "power",
+				[collectionKey("pppppppppppppppp")]: {
+					id: "pppppppppppppppp",
 					order: 0,
 					deleted: false,
-					value: { id: "power", type: "powerCrispy", name: "" },
+					value: { id: "pppppppppppppppp", type: "powerCrispy", name: "" },
 				},
 			},
 		},
@@ -491,10 +531,183 @@ test("schema 4 repairs invalid tag documents without advancing the version", asy
 	assert.equal(actor._source.system.backpackTags[0].name, "Litm.ui.name-tag");
 	assert.equal(fellowship._source.system.themeTag.name, "group");
 	assert.equal(
-		fellowship._source.system.powerTags[collectionKey("power")].value.name,
+		fellowship._source.system.powerTags[collectionKey("pppppppppppppppp")].value
+			.name,
 		"Litm.ui.name-power",
 	);
 	const writeCount = actor.writes.length + fellowship.writes.length;
 	await WorldMigrations.run();
 	assert.equal(actor.writes.length + fellowship.writes.length, writeCount);
+});
+
+test("repairs embedded items even when the parent actor is valid and persists a backup only once", async () => {
+	const actor = new FakeDocument("hero", "character", { themes: [] });
+	const item = new FakeDocument(
+		"story",
+		"story",
+		{
+			powerTags: {
+				[collectionKey("pppppppppppppppp")]: {
+					id: "",
+					order: 0,
+					deleted: false,
+					value: { id: "qqqqqqqqqqqqqqqq", name: "Kept name" },
+				},
+			},
+		},
+		"Item",
+	);
+	actor.items.push(item);
+	item.parent = actor;
+	actor._source.items = [item._source];
+	const before = clone(item._source.system);
+	recoverDocumentTagRecords(item._source, "Item");
+	assert.equal(item.flags["litm-rn"].tagRecordRecovery.pending, true);
+	const settings = world(4, { actors: [actor] });
+	assert.equal(game.actors.invalidDocumentIds.size, 0);
+	await WorldMigrations.run();
+	assert.equal(
+		item._source.system.powerTags[collectionKey("pppppppppppppppp")].value.type,
+		"powerTag",
+	);
+	assert.equal(
+		item._source.system.powerTags[collectionKey("pppppppppppppppp")].value.id,
+		"pppppppppppppppp",
+	);
+	assert.deepEqual(item.flags["litm-rn"].tagRecordsBackup.system, before);
+	assert.equal(item.flags["litm-rn"].tagRecordRecovery.pending, false);
+	const count = item.writes.length;
+	await WorldMigrations.run();
+	assert.equal(item.writes.length, count);
+	assert.equal(settings.get("dataSchemaVersion"), 4);
+});
+
+test("schema 4 persists array storage even when its old migration marker incorrectly claims it is keyed", async () => {
+	const actor = new FakeDocument(
+		"hero",
+		"character",
+		{
+			themes: Array.from({ length: 4 }, (_, index) => ({
+				id: `theme${String(index).padStart(11, "0")}`,
+				name: `Custom theme ${index}`,
+				powerTags: [
+					{
+						id: `power${String(index).padStart(11, "0")}`,
+						name: `Custom power ${index}`,
+						type: "powerTag",
+					},
+				],
+			})),
+		},
+		"Actor",
+		{
+			"litm-rn": {
+				keyedCollectionsVersion: 1,
+				keyedCollectionsPersistencePending: true,
+			},
+		},
+	);
+	const original = clone(actor._source.system);
+	const settings = world(4, { actors: [actor] });
+	await WorldMigrations.run();
+	assert.equal(Array.isArray(actor._source.system.themes), false);
+	assert.equal(actor.system.themes.length, 4);
+	assert.equal(actor.system.themes[3].powerTags[0].name, "Custom power 3");
+	assert.equal(
+		actor.flags["litm-rn"].keyedCollectionsPersistencePending,
+		false,
+	);
+	assert.deepEqual(actor.flags["litm-rn"].tagRecordsBackup.system, original);
+	const writes = actor.writes.length;
+	await WorldMigrations.run();
+	assert.equal(actor.writes.length, writes);
+	assert.equal(settings.get("dataSchemaVersion"), 4);
+});
+
+test("schema 4 repairs a synthetic Actor and embedded Story Theme in its token delta", async () => {
+	const flags = {
+		"litm-rn": {
+			keyedCollectionsVersion: 1,
+			keyedCollectionsPersistencePending: true,
+		},
+	};
+	const base = new FakeDocument("base", "character", { themes: [] });
+	const actor = new FakeDocument(
+		"base",
+		"character",
+		{
+			themes: [{ id: "tttttttttttttttt", name: "Token theme", powerTags: [] }],
+		},
+		"Actor",
+		flags,
+	);
+	const item = new FakeDocument(
+		"story",
+		"story",
+		{
+			powerTags: [
+				{ id: "pppppppppppppppp", name: "Token power", type: "powerTag" },
+			],
+		},
+		"Item",
+		flags,
+	);
+	actor.isToken = true;
+	actor.items.push(item);
+	item.parent = actor;
+	actor._source.items = [item._source];
+	const token = { actorLink: false, actor, delta: { _source: {} } };
+	actor.token = token;
+	world(4, { actors: [base], scenes: [{ tokens: [token] }] });
+	const baseBefore = clone(base._source);
+	await WorldMigrations.run();
+	assert.deepEqual(base._source, baseBefore);
+	assert.equal(Array.isArray(actor._source.system.themes), false);
+	assert.equal(Array.isArray(item._source.system.powerTags), false);
+	assert.equal(
+		actor.flags["litm-rn"].keyedCollectionsPersistencePending,
+		false,
+	);
+	assert.equal(
+		token.delta._source.flags["litm-rn"].keyedCollectionsPersistencePending,
+		false,
+	);
+	assert.equal(
+		token.delta._source.items[0].flags["litm-rn"]
+			.keyedCollectionsPersistencePending,
+		false,
+	);
+	const backup = clone(actor.flags["litm-rn"].tagRecordsBackup);
+	const writes = actor.writes.length + item.writes.length;
+	await WorldMigrations.run();
+	assert.equal(actor.writes.length + item.writes.length, writes);
+	assert.deepEqual(actor.flags["litm-rn"].tagRecordsBackup, backup);
+});
+
+test("a failed repair can be retried without overwriting a saved backup or rewriting repaired items", async () => {
+	const first = new FakeDocument(
+		"first",
+		"story",
+		{ powerTags: [{ id: "pppppppppppppppp", name: "First" }] },
+		"Item",
+	);
+	const second = new FakeDocument(
+		"second",
+		"story",
+		{ powerTags: [{ id: "qqqqqqqqqqqqqqqq", name: "Second" }] },
+		"Item",
+	);
+	const original = clone(first._source.system);
+	second.fail = true;
+	const settings = world(4, { items: [first, second] });
+	await assert.rejects(WorldMigrations.run(), /document write failed/);
+	assert.deepEqual(first.flags["litm-rn"].tagRecordsBackup.system, original);
+	assert.equal(first.writes.length, 1);
+	second.fail = false;
+	await WorldMigrations.run();
+	assert.equal(first.writes.length, 1);
+	assert.equal(second.writes.length, 1);
+	assert.equal(second._source.system.powerTags[0].type, "powerTag");
+	assert.deepEqual(first.flags["litm-rn"].tagRecordsBackup.system, original);
+	assert.equal(settings.get("dataSchemaVersion"), 4);
 });
