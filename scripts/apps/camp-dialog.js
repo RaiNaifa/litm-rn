@@ -1,6 +1,7 @@
 import { cloneCollection } from "../data/keyed-collections.js";
 import { SharedStorage } from "../system/shared-storage.js";
 import { Sockets } from "../system/sockets.js";
+import { ThemeAdvancement } from "../system/theme-advancement.js";
 import { localize as t } from "../utils.js";
 
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } =
@@ -720,18 +721,22 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		} else if (activity.type === "reflect" && activity.themeId) {
 			const actor = game.actors.get(actorId);
 			if (!actor) return;
-			const beforeThemes = foundry.utils.deepClone(actor.system.themes ?? []);
-			const themes = foundry.utils.deepClone(beforeThemes);
+			const themes = cloneCollection(actor.system.themes ?? []);
 			const theme = themes.find((entry) => entry.id === activity.themeId);
 			if (!theme) return;
-			const before = Number(theme.improve) || 0;
-			theme.improve = session.duration === "camp" ? Math.min(3, before + 1) : 3;
+			const isCamp = session.duration === "camp";
+			if (isCamp) theme.improve = Number(theme.improve ?? 0) + 1;
+			else
+				theme.availableImprovements =
+					Number(theme.availableImprovements ?? 0) + 1;
 			activity.result = {
 				method: "reflect",
 				themeName: theme.name || "",
-				benefit: session.duration === "camp" ? "experience" : "improvement",
+				benefit: isCamp ? "experience" : "improvement",
 			};
 			await actor.update({ "system.themes": themes });
+			if (!isCamp)
+				await ThemeAdvancement.notify(actor, theme, "improve", theme.availableImprovements);
 		}
 	}
 
