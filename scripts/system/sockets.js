@@ -430,29 +430,24 @@ export class Sockets {
 				!actor.testUserPermission(sender, "OWNER")
 			)
 				return;
-			const selectionActorIds =
-				data.isGroup && data.fellowshipId
-					? new Set(
-							getFellowshipActors(data.fellowshipId)
-								.filter((entry) => entry.type === "character")
-								.map((entry) => entry.id),
-						)
-					: new Set([actor.id]);
 			const allowedTags = new Set();
-			for (const actorId of selectionActorIds) {
-				for (const [ref, tagMap] of game.litm?.rollSelection?.get(actorId) ??
-					[]) {
-					for (const tagId of tagMap.keys())
-						allowedTags.add(`${ref}\0${tagId}`);
+			const includeSelection = (refMap) => {
+				for (const [ref, tagMap] of refMap ?? []) {
+					for (const tagId of tagMap.keys()) allowedTags.add(`${ref}\0${tagId}`);
 				}
-			}
+			};
 			if (data.isGroup) {
-				for (const [, refMap] of game.litm?.gmRollSelection ?? []) {
-					for (const [ref, tagMap] of refMap) {
-						for (const tagId of tagMap.keys())
-							allowedTags.add(`${ref}\0${tagId}`);
-					}
+				const members = getFellowshipActors(data.fellowshipId).filter(
+					(member) => member.type === "character",
+				);
+				if (!members.some((member) => member.id === actor.id)) return;
+				for (const member of members) {
+					const key = game.litm.LitmRollDialog.groupSelectionKey(data.fellowshipId, member.id);
+					includeSelection(game.litm.rollSelection.get(key));
 				}
+				includeSelection(game.litm.gmRollSelection.get(data.fellowshipId));
+			} else {
+				includeSelection(game.litm.rollSelection.get(actor.id));
 			}
 			const claimedTags = [
 				...(data.burntTags ?? []),
@@ -573,6 +568,14 @@ export class Sockets {
 			const actor = game.actors.get(data.actorId);
 			if (!actor) return;
 			this.#showRollApprovalRequest(actor, { ...data, userId: senderId });
+		});
+
+		Sockets.on("updateGroupControls", ({ data }) => {
+			game.litm.LitmRollDialog.updateGroupControls(data);
+		});
+
+		Sockets.on("requestGroupRoll", ({ data, senderId }) => {
+			if (game.users.get(senderId)?.isGM) game.litm.LitmRollDialog.receiveGroupRequest(data);
 		});
 
 		Sockets.on("approveRoll", ({ data }) => {

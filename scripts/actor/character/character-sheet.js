@@ -1,3 +1,4 @@
+import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { AvatarPositionApp } from "../../apps/avatar-position.js";
 import { requestBackgroundRender } from "../../apps/background-render.js";
 import { FellowshipAdvancementApp } from "../../apps/fellowship-advancement.js";
@@ -413,6 +414,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				toggle &&
 				gmDialog?.rendered &&
 				gmDialog.actorId === this.actor.id &&
+				gmDialog._currentTab !== "group" &&
 				!gmDialog.camp
 			) {
 				gmDialog.close();
@@ -3046,7 +3048,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		} else {
 			const ref =
 				resolved?.kind === "fellowship" ? "fellowship" : this.actor.uuid;
-			const state = isWeakness ? "negative" : "positive";
+			const state = game.user.isGM ? (isWeakness ? "negative" : "positive") : await RollTargetPopup.playerState(event, tag);
+			if (!state) return;
 			game.litm?.addTagToRoll?.(this.actor.id, ref, id, state);
 		}
 		this.updateRollSelectionDisplay();

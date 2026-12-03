@@ -216,6 +216,7 @@ Hooks.once("init", () => {
 		/** Clear all participant and GM selections for a fellowship group roll. */
 		resetGroupRollSelections(fellowshipId, { dispatch = true } = {}) {
 			if (!fellowshipId) return;
+			LitmRollDialog.finishGroupRoll(fellowshipId);
 			const actorIds = game.actors
 				.filter(
 					(actor) =>
@@ -225,9 +226,8 @@ Hooks.once("init", () => {
 				.map((actor) => actor.id);
 			let actorChanged = false;
 			for (const actorId of actorIds)
-				actorChanged = this.rollSelection.delete(actorId) || actorChanged;
-			const gmChanged = this.gmRollSelection.size > 0;
-			this.gmRollSelection.clear();
+				actorChanged = this.rollSelection.delete(LitmRollDialog.groupSelectionKey(fellowshipId, actorId)) || actorChanged;
+			const gmChanged = this.gmRollSelection.delete(fellowshipId);
 			if (actorChanged) this._persistRollSelections();
 			if (gmChanged) this._persistGmRollSelections();
 			if (dispatch) Sockets.dispatch("resetGroupRoll", { fellowshipId });

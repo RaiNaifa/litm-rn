@@ -171,7 +171,7 @@
 			{{/if}}
 
 			{{#if (eq activity.type "camp-action")}}
-			<div class="litm--camp-activity-detail litm--camp-roll-launch"><p class="litm--camp-hint">{{localize "Litm.camp.camp-action-hint"}}</p><button type="button" data-camp-action="open-camp-roll" data-index="{{activityIndex}}">{{localize "Litm.camp.open-roll"}}</button></div>
+			<div class="litm--camp-activity-detail litm--camp-roll-launch"><p class="litm--camp-hint">{{localize "Litm.camp.camp-action-hint"}}</p><button type="button" data-camp-action="open-camp-roll" data-index="{{activityIndex}}"><i class="fas fa-dice" aria-hidden="true"></i> {{localize "Litm.camp.open-roll"}}</button></div>
 			{{#if activity.result}}<p class="litm--camp-benefit"><i class="fas fa-check"></i> {{localize "Litm.camp.result"}}: {{localize "Litm.ui.total-power"}} {{activity.result.power}}{{#if activity.result.effects}} → {{activity.result.effects}} {{localize "Litm.camp.effects"}}{{/if}}</p>{{/if}}
 			{{/if}}
 		</fieldset>

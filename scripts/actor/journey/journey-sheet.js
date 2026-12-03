@@ -508,23 +508,12 @@ export class JourneySheet extends HandlebarsApplicationMixin(
 		const target = event.currentTarget;
 		const id = target.dataset.id || target.closest("[data-id]")?.dataset.id;
 		if (!id) return;
-		const result = await RollTargetPopup.show(event, {
+		const changed = await RollTargetPopup.selectTarget(event, {
 			tagId: id,
 			tagName: target.textContent.trim(),
 			ref: this.document.uuid,
 		});
-		if (!result) return;
-		if (result.action === "remove") {
-			game.litm?.removeTagFromRoll?.(result.actorId, this.document.uuid, id);
-		} else {
-			game.litm?.addTagToRoll?.(
-				result.actorId,
-				this.document.uuid,
-				id,
-				result.state,
-			);
-		}
-		this.render();
+		if (changed) this.render();
 	}
 
 	async #moveToStory() {

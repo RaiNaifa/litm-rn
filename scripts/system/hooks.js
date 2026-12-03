@@ -1032,13 +1032,15 @@ export class LitmHooks {
 				message.speaker?.actor;
 			const actor =
 				game.actors.get(actorId) ?? message.actor ?? message.rolls?.[0]?.actor;
-			if (!actor?.img) return;
+			const gm = message.rolls?.[0]?.options?.isGroup && message.author?.isGM ? message.author : null;
+			const portraitSrc = gm ? gm.avatar : actor?.img;
+			if (!portraitSrc) return;
 
 			const portrait = html.ownerDocument.createElement("span");
 			portrait.className = "litm--chat-roll-portrait";
 			const image = html.ownerDocument.createElement("img");
-			image.src = actor.img;
-			image.alt = actor.name;
+			image.src = portraitSrc;
+			image.alt = gm?.name ?? actor.name;
 			image.draggable = false;
 			portrait.append(image);
 			header.prepend(portrait);

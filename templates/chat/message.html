@@ -23,10 +23,11 @@
 			{{#unless (eq type 'reaction')}}<span>{{#if (eq type "sacrifice")}}
 				{{localize (concat "Litm.ui.sacrifice-outcome-" outcome.label)}}
 				{{else}}{{localize outcome.label}}{{/if}}</span>{{/unless}}
-			{{#unless (or (eq type 'quick') (eq type 'sacrifice') (eq type 'simple'))}}<span>{{power}}
+			{{#unless (or (and (eq type 'quick') (not isGroup)) (eq type 'sacrifice') (eq type 'simple'))}}<span>{{power}}
 				{{localize 'Litm.tags.power'}}</span>{{/unless}}
 			{{/if}}
 		</h4>{{/unless}}
+		{{#if groupDetail}}<p class="litm--dice-roll-subtle">{{localize groupDetail}}</p>{{/if}}
 		{{#if sharedContributors.length}}
 			<p class="litm--roll-shared-consequences"><strong>{{localize "Litm.ui.roll-shared-consequences"}}</strong>
 				{{#each sharedContributors as |name|}}{{#unless @first}}, {{/unless}}{{name}}{{/each}}</p>
@@ -43,7 +44,7 @@
 				{{localize (concat "Litm.ui.sacrifice-consequence-" sacrifice.consequence)}}</p>
 		</div>
 		{{/if}}
-		{{#if (eq type 'quick')}}
+		{{#if (and (eq type 'quick') (not isGroup))}}
 			{{#if (eq outcome.label 'success')}}
 				<p class="litm--dice-roll-subtle">
 					{{{localize "Litm.ui.roll-tracked-quick-success"}}}

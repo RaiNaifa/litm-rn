@@ -31,8 +31,14 @@
 	{{#if isGmDialog}}
 	{{!-- GM actor tabs --}}
 	<nav class="litm--roll-actor-tabs">
+		{{#unless isCamp}}
+		<button type="button" class="litm--roll-actor-tab {{#if gmGroup}}active{{/if}}" data-tab="group" data-tooltip="{{fellowshipItem.name}}">
+			{{#if fellowshipItem.img}}<img class="litm--roll-actor-tab-img" src="{{fellowshipItem.img}}" alt="" />{{/if}}
+			<span>{{localize "Litm.ui.roll-group"}}</span>
+		</button>
+		{{/unless}}
 		{{#each actorTabs}}
-		<button type="button" class="litm--roll-actor-tab {{#if (eq id ../actorId)}}active{{/if}}" data-actor-tab="{{id}}">
+		<button type="button" class="litm--roll-actor-tab {{#if (and (not ../gmGroup) (eq id ../actorId))}}active{{/if}}" data-actor-tab="{{id}}">
 			{{#if img}}<img class="litm--roll-actor-tab-img" src="{{img}}" alt="" />{{/if}}
 			<span>{{name}}</span>
 		</button>
@@ -42,18 +48,23 @@
 
 	{{!-- Subtabs (always visible) --}}
 	{{#unless isCamp}}
+	{{#unless gmGroup}}
 	<nav class="litm--roll-subtabs">
+		{{#if playerGroup}}
+		<button type="button" class="litm--roll-tab {{#if (eq currentTab 'group')}}active{{/if}}"
+			data-tab="group">{{localize "Litm.ui.roll-group"}}</button>
+		{{/if}}
 		<button type="button" class="litm--roll-tab {{#if (and (eq currentTab 'quick') (not subtab))}}active{{/if}}"
 			data-tab="quick">{{localize "Litm.ui.roll-quick"}}</button>
 		<button type="button" class="litm--roll-tab {{#if (and (eq currentTab 'detailed') (not subtab))}}active{{/if}}"
 			data-tab="detailed">{{localize "Litm.ui.roll-tracked"}}</button>
 		<button type="button" class="litm--roll-tab {{#if (eq subtab 'reaction')}}active{{/if}}"
 			data-tab="detailed" data-subtab="reaction">{{localize "Litm.ui.subtab-reaction"}}</button>
-		<button type="button" class="litm--roll-tab {{#if (eq currentTab 'group')}}active{{/if}}"
-			data-tab="group">{{localize "Litm.ui.roll-group"}}</button>
+
 		<button type="button" class="litm--roll-tab {{#if (eq subtab 'sacrifice')}}active{{/if}}"
 			data-tab="quick" data-subtab="sacrifice">{{localize "Litm.ui.subtab-sacrifice"}}</button>
 	</nav>
+	{{/unless}}
 	{{else}}
 	<div class="litm--roll-subtabs litm--roll-camp-banner"><i class="fas fa-campground"></i> {{localize "Litm.camp.roll-label"}}</div>
 	{{/unless}}
@@ -262,16 +273,10 @@
 			{{/if}}
 		</div>
 
-		{{!-- Bottom catalog: GM sees Story directly; players switch between all sources. --}}
-		{{#if isGM}}
-		<div class="litm--roll-columns litm--roll-catalog">
-			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.other.story-tags"}}</div>{{#each gmStoryCatalogTags}}{{#if _isTheme}}<div class="litm--roll-section-header litm--roll-theme-title">{{name}}<span class="litm--roll-theme-might-{{themeLevel}}"></span></div><div class="litm--roll-theme-group">{{#if themeTag}}{{> tagBlock tag=themeTag catalog=true}}{{/if}}{{#each powerTags}}{{> tagBlock tag=this catalog=true}}{{/each}}{{#each weaknessTags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{else}}{{> tagBlock tag=this catalog=true}}{{/if}}{{/each}}</div>
-			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.ui.story-actors"}}</div>{{#each gmStoryCatalogMembers}}<div class="litm--roll-member"><div class="litm--roll-member-header"><img class="litm--roll-member-avatar" src="{{img}}" alt="" /><span>{{name}}</span></div>{{#each tags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{/each}}</div>
-			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.ui.scene-actors"}}</div>{{#each gmSceneCatalogActors}}<div class="litm--roll-member"><div class="litm--roll-member-header"><img class="litm--roll-member-avatar" src="{{img}}" alt="" /><span>{{name}}</span></div>{{#each tags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{/each}}</div>
-		</div>
-		{{else}}
 		<nav class="litm--roll-source-tabs">
+			{{#unless isGM}}
 			<button type="button" class="litm--roll-tab {{#if (eq sourceTab 'hero')}}active{{/if}}" data-source-tab="hero">{{localize "Litm.other.hero"}}</button>
+			{{/unless}}
 			<button type="button" class="litm--roll-tab {{#if (eq sourceTab 'fellowship')}}active{{/if}}" data-source-tab="fellowship">{{localize "Litm.other.fellowship"}}</button>
 			<button type="button" class="litm--roll-tab {{#if (eq sourceTab 'story')}}active{{/if}}" data-source-tab="story">{{localize "Litm.other.story-tags"}}</button>
 		</nav>
@@ -283,20 +288,23 @@
 			{{else if (eq sourceTab 'fellowship')}}
 			<div class="litm--roll-column">{{#each fellowGroups}}<div class="litm--roll-section-header litm--roll-theme-title">{{name}}{{#if themeLevel}}<span class="litm--roll-theme-might-{{themeLevel}}"></span>{{/if}}</div><div class="litm--roll-theme-group">{{#if themeTag}}{{> tagBlock tag=themeTag catalog=true}}{{/if}}{{#each powerTags}}{{> tagBlock tag=this catalog=true}}{{/each}}{{#each weaknessTags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{/each}}</div>
 			<div class="litm--roll-fellow-members">{{#each fellowMembers}}<div class="litm--roll-member"><div class="litm--roll-member-header"><img class="litm--roll-member-avatar" src="{{img}}" alt="" /><div class="litm--roll-member-info"><b>{{name}}</b>{{#if relationshipTag}}{{> tagBlock tag=relationshipTag catalog=true}}{{/if}}</div></div>{{#each tags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{/each}}</div>
+			{{else if isGM}}
+			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.other.story-tags"}}</div>{{#each gmStoryCatalogTags}}{{#if _isTheme}}<div class="litm--roll-section-header litm--roll-theme-title">{{name}}<span class="litm--roll-theme-might-{{themeLevel}}"></span></div><div class="litm--roll-theme-group">{{#if themeTag}}{{> tagBlock tag=themeTag catalog=true}}{{/if}}{{#each powerTags}}{{> tagBlock tag=this catalog=true}}{{/each}}{{#each weaknessTags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{else}}{{> tagBlock tag=this catalog=true}}{{/if}}{{/each}}</div>
+			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.ui.story-actors"}}</div>{{#each gmStoryCatalogMembers}}<div class="litm--roll-member"><div class="litm--roll-member-header"><img class="litm--roll-member-avatar" src="{{img}}" alt="" /><span>{{name}}</span></div>{{#each tags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{/each}}</div>
+			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.ui.scene-actors"}}</div>{{#each gmSceneCatalogActors}}<div class="litm--roll-member"><div class="litm--roll-member-header"><img class="litm--roll-member-avatar" src="{{img}}" alt="" /><span>{{name}}</span></div>{{#each tags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{/each}}</div>
 			{{else}}
 			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.other.story-tags"}}</div>{{#each storyGroups}}{{#each tags}}{{> tagBlock tag=this catalog=true}}{{/each}}{{/each}}{{#each storyThemeGroups}}<div class="litm--roll-section-header litm--roll-theme-title">{{name}}<span class="litm--roll-theme-might-{{themeLevel}}"></span></div>{{> themeGroup group=this}}{{/each}}</div>
 			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.ui.story-actors"}}</div>{{#each storyMembers}}<div class="litm--roll-member"><div class="litm--roll-member-header"><img class="litm--roll-member-avatar" src="{{img}}" alt="" /><span>{{name}}</span></div>{{#each tags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{/each}}</div>
 			<div class="litm--roll-column"><div class="litm--roll-section-header">{{localize "Litm.ui.scene-actors"}}</div>{{#each sceneActors}}<div class="litm--roll-member"><div class="litm--roll-member-header"><img class="litm--roll-member-avatar" src="{{img}}" alt="" /><span>{{name}}</span></div>{{#each tags}}{{> tagBlock tag=this catalog=true}}{{/each}}</div>{{/each}}</div>
 			{{/if}}
 		</div>
-		{{/if}}
 	</div>
 	{{else}}
 	<div class="litm--roll-tab-body">
 
 	<div class="litm--roll-selected-tags">
 		{{#each flatSelectedTags}}{{> tagBlock tag=this selectedView=true}}{{/each}}
-		{{#unless flatSelectedTags.length}}<p class="litm--roll-empty">{{localize "Litm.ui.no-selected-tags"}}</p>{{/unless}}
+		{{#unless flatSelectedTags.length}}<div class="litm--roll-group-empty-hint">{{localize "Litm.ui.selected-tags-hint"}}</div>{{/unless}}
 		{{#if roteCandidates.length}}
 		<div class="litm--roll-rotes">
 			{{#each roteCandidates as |rote|}}
@@ -509,7 +517,7 @@
 			{{else}}
 			<button type="button" class="litm--roll-submit" data-click="moderate-roll">
 				<i class="fas {{#if isGM}}fa-circle-check{{else}}fa-envelope{{/if}}"></i>
-				<span>{{localize (ifThen isGM "Litm.ui.approve-roll" "Litm.ui.send-to-narrator")}}</span>
+				<span>{{localize (ifThen isGM (ifThen requestRoll "Litm.ui.request-roll" "Litm.ui.approve-roll") "Litm.ui.send-to-narrator")}}</span>
 			</button>
 			{{/if}}
 			<button type="button" class="litm--roll-submit litm--roll-button {{#if rollApproved}}approved{{/if}}" data-click="roll"

@@ -2925,21 +2925,12 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		if (!tag || tag.isScratched) return;
 
 		const tagName = target.textContent?.trim() || "";
-		const result = await RollTargetPopup.show(event, {
+		const changed = await RollTargetPopup.selectTarget(event, {
 			tagId: id,
 			tagName,
-			ref: ref || "story",
+			ref: this.#rollSelectionRef(ref || "story"),
 		});
-		if (!result) return;
-
-		const { action, actorId, state } = result;
-		const selectionRef = this.#rollSelectionRef(ref || "story");
-		if (action === "remove") {
-			game.litm?.removeTagFromRoll?.(actorId, selectionRef, id);
-		} else {
-			game.litm?.addTagToRoll?.(actorId, selectionRef, id, state);
-		}
-		this.render();
+		if (changed) this.render();
 	}
 
 	async "player-select"(event, target, { ref, id }) {
@@ -2964,10 +2955,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			game.litm?.removeTagFromRoll?.(actorId, selectionRef, id);
 			return;
 		}
-		const state =
-			tag.isHindering || ["weaknessTag", "weaknessStoryTag"].includes(tag.type)
-				? "negative"
-				: "positive";
+		const state = await RollTargetPopup.playerState(event, tag);
+		if (!state) return;
 		game.litm?.addTagToRoll?.(actorId, selectionRef, id, state);
 	}
 

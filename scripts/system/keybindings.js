@@ -33,29 +33,9 @@ export class KeyBindings {
 				},
 			],
 			onDown: () => {
-				const token = canvas?.tokens?.controlled?.[0];
-				const actor = token?.actor;
-
-				if (actor?.sheet) {
-					if (game.user.isGM || actor.isOwner) {
-						return actor.sheet.renderRollDialog({ toggle: true });
-					}
-				}
-
-				// GM with hovered character token → open GM dialog on that character's tab
-				if (game.user.isGM && canvas?.mousePosition) {
-					const hoveredToken = canvas.tokens?.placeables?.find((t) =>
-						t.hitArea?.contains(canvas.mousePosition.x, canvas.mousePosition.y),
-					);
-					if (hoveredToken?.actor?.type === "character") {
-						const dialog = game.litm?.gmRollDialog;
-						if (dialog?.rendered) {
-							dialog.switchTab(hoveredToken.actor.id);
-						} else {
-							game.litm.LitmRollDialog.openForGm(hoveredToken.actor.id);
-						}
-						return;
-					}
+				const actor = canvas?.tokens?.controlled?.find((token) => token.actor?.type === "character")?.actor;
+				if (actor && (game.user.isGM || actor.isOwner)) {
+					return actor.sheet.renderRollDialog({ toggle: true });
 				}
 
 				// GM fallback: open the GM roll dialog for the active fellowship

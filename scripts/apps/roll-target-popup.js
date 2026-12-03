@@ -22,6 +22,55 @@ export class RollTargetPopup {
 	static #state = "positive";
 	static #listeners = null;
 
+	static #setStateButton(button, state) {
+		const doc = button.ownerDocument;
+		const icon = doc.createElement("img");
+		icon.className = "litm--roll-target-state-icon";
+		icon.alt = "";
+		icon.src = `systems/litm-rn/assets/media/icons/weakness-marker-litm_${state === "positive" ? "inactive" : "active"}.svg`;
+		const label = doc.createElement("span");
+		label.textContent = game.i18n.localize(state === "positive" ? "Litm.ui.helping" : "Litm.ui.hindering");
+		button.dataset.state = state;
+		button.replaceChildren(icon, label);
+	}
+
+	/** Choose the sign of a player tag outside the roll dialog. */
+	static async playerState(event, tag) {
+		if (["weaknessTag", "weaknessStoryTag"].includes(tag.type)) return "negative";
+		if (["powerTag", "themeTag", "themeCrispy", "powerCrispy"].includes(tag.type)) return "positive";
+		this.hide();
+		const doc = getOwningDocument(event);
+		const popup = doc.createElement("div");
+		popup.className = "litm--roll-target-popup";
+		popup.tabIndex = -1;
+		for (const state of ["negative", "positive"]) {
+			const button = doc.createElement("button");
+			button.type = "button";
+			button.className = "litm--roll-target-state-btn";
+			this.#setStateButton(button, state);
+			button.addEventListener("click", () => {
+				this.#resolve?.(state);
+				this.hide();
+			});
+			popup.append(button);
+		}
+		return this.#open(event, popup);
+	}
+
+	/** Toggle the tag only for the target chosen by the Narrator. */
+	static async selectTarget(event, options) {
+		const result = await this.show(event, options);
+		if (!result) return false;
+		const { actorId, group, state, action } = result;
+		const { tagId, ref } = options;
+		if (group) {
+			if (action === "remove") game.litm.gmRemoveTagFromRoll(actorId, ref, tagId);
+			else game.litm.gmAddTagToRoll(actorId, ref, tagId, state);
+		} else if (action === "remove") game.litm.removeTagFromRoll(actorId, ref, tagId);
+		else game.litm.addTagToRoll(actorId, ref, tagId, state);
+		return true;
+	}
+
 	/**
 	 * Show the popup near the event target.
 	 * @param {PointerEvent} event
@@ -31,7 +80,6 @@ export class RollTargetPopup {
 	static show(event, { tagId, tagName, ref } = {}) {
 		this.hide();
 		const doc = getOwningDocument(event);
-		const win = getOwningWindow(event);
 
 		const characters = this.#getTargetActors();
 		if (characters.length === 0) {
@@ -55,12 +103,12 @@ export class RollTargetPopup {
 		);
 		const fellowshipId =
 			game.settings.get("litm-rn", "selectedFellowship") || null;
-		const sourceActor = fromUuidSync(ref);
+		const sourceActor = ref?.includes(".") ? fromUuidSync(ref) : null;
 		const isFellowshipActor =
 			!!fellowshipId && isFellowshipMember(fellowshipId, sourceActor?.id);
 		const sourceInManager =
 			ref === "story" ||
-			ref === "scene" ||
+			ref === "scene" || ref?.startsWith("scene:") ||
 			ref === "fellowship" ||
 			ref?.startsWith("story-theme-") ||
 			storyActorRefs.has(ref) ||
@@ -91,23 +139,10 @@ export class RollTargetPopup {
 		const toggleBtn = doc.createElement("button");
 		toggleBtn.type = "button";
 		toggleBtn.className = "litm--roll-target-state-btn";
-		const toggleIcon = doc.createElement("img");
-		toggleIcon.src =
-			"systems/litm-rn/assets/media/icons/weakness-marker-litm_inactive.svg";
-		toggleIcon.alt = "";
-		toggleIcon.className = "litm--roll-target-state-icon";
-		const toggleLabel = doc.createElement("span");
-		toggleLabel.textContent = game.i18n.localize("Litm.ui.helping");
-		toggleBtn.appendChild(toggleIcon);
-		toggleBtn.appendChild(toggleLabel);
-		toggleBtn.dataset.state = "positive";
+		this.#setStateButton(toggleBtn, this.#state);
 		toggleBtn.addEventListener("click", () => {
 			this.#state = this.#state === "positive" ? "negative" : "positive";
-			toggleIcon.src = `systems/litm-rn/assets/media/icons/weakness-marker-litm_${this.#state === "positive" ? "inactive" : "active"}.svg`;
-			toggleLabel.textContent = game.i18n.localize(
-				this.#state === "positive" ? "Litm.ui.helping" : "Litm.ui.hindering",
-			);
-			toggleBtn.dataset.state = this.#state;
+			this.#setStateButton(toggleBtn, this.#state);
 		});
 		toggleRow.appendChild(toggleBtn);
 		popup.appendChild(toggleRow);
@@ -123,14 +158,18 @@ export class RollTargetPopup {
 		// Portraits row
 		const portraits = doc.createElement("div");
 		portraits.className = "litm--roll-target-portraits";
-		for (const actor of characters) {
-			const isSelected =
-				game.litm?.isTagSelectedForActor?.(actor.id, ref, tagId) ?? false;
+		const fellowship = game.items.get(fellowshipId);
+		for (const actor of [fellowship, ...characters].filter(Boolean)) {
+			const group = actor === fellowship;
+			const name = group ? `${actor.name} (${game.i18n.localize("Litm.ui.acting-together")})` : actor.name;
+			const isSelected = group
+				? game.litm.gmRollSelection.get(fellowshipId)?.get(ref)?.has(tagId)
+				: game.litm.isTagSelectedForActor(actor.id, ref, tagId);
 			const btn = doc.createElement("button");
 			btn.type = "button";
 			btn.className = `litm--roll-target-actor${isSelected ? " selected" : ""}`;
 			btn.dataset.actorId = actor.id;
-			btn.dataset.tooltip = actor.name;
+			btn.dataset.tooltip = name;
 			const video = foundry.helpers.media.VideoHelper.hasVideoExtension(
 				actor.img,
 			);
@@ -140,33 +179,29 @@ export class RollTargetPopup {
 				portrait.loop = true;
 				portrait.autoplay = true;
 				portrait.playsInline = true;
-			} else portrait.alt = actor.name;
+			} else portrait.alt = name;
 			portrait.src = actor.img;
-			btn.setAttribute("aria-label", actor.name);
+			btn.setAttribute("aria-label", name);
 			btn.appendChild(portrait);
 			btn.addEventListener("click", () => {
-				if (this.#resolve) {
-					if (isSelected) {
-						this.#resolve({
-							action: "remove",
-							actorId: actor.id,
-							state: this.#state,
-						});
-					} else {
-						this.#resolve({
-							action: "add",
-							actorId: actor.id,
-							state: this.#state,
-						});
-					}
-					this.#resolve = null;
-				}
+				this.#resolve?.({
+					action: isSelected ? "remove" : "add",
+					actorId: actor.id,
+					group,
+					state: this.#state,
+				});
 				this.hide();
 			});
 			portraits.appendChild(btn);
 		}
 		popup.appendChild(portraits);
 
+		return this.#open(event, popup);
+	}
+
+	static #open(event, popup) {
+		const doc = getOwningDocument(event);
+		const win = getOwningWindow(event);
 		doc.body.appendChild(popup);
 		if (event.target?.closest?.(":popover-open")) {
 			popup.popover = "manual";

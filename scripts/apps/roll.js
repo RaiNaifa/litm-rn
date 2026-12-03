@@ -55,7 +55,7 @@ export class LitmRoll extends foundry.dice.Roll {
 	get power() {
 		const outcome = this.litm.safeCamp ? "" : this.outcome.label;
 
-		if (this.litm.type === "quick" || this.litm.type === "sacrifice")
+		if ((this.litm.type === "quick" && !this.litm.isGroup) || this.litm.type === "sacrifice")
 			return null;
 		if (outcome === "failure") return 0;
 
@@ -183,6 +183,8 @@ export class LitmRoll extends foundry.dice.Roll {
 			total: isPrivate ? "" : Math.round(this.total * 100) / 100,
 			type: this.isReaction ? "reaction" : this.litm.type,
 			effect: this.effect,
+			isGroup: !!this.litm.isGroup,
+			groupDetail: this.litm.isGroup && !isPrivate ? `Litm.ui.group-result-${this.outcome.label}` : null,
 			modifier: isPrivate ? "???" : this.modifier,
 			might: isPrivate ? "???" : this.might,
 			tradeMode: isPrivate ? "" : this.tradeMode,

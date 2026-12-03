@@ -705,19 +705,12 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 			t.textContent.trim() ||
 			t.querySelector(".litm--tm-tag-name")?.textContent?.trim() ||
 			"";
-		const result = await RollTargetPopup.show(event, {
+		const changed = await RollTargetPopup.selectTarget(event, {
 			tagId: id,
 			tagName,
 			ref: this.document.uuid,
 		});
-		if (!result) return;
-		const { action, actorId, state } = result;
-		if (action === "remove") {
-			game.litm?.removeTagFromRoll?.(actorId, this.document.uuid, id);
-		} else {
-			game.litm?.addTagToRoll?.(actorId, this.document.uuid, id, state);
-		}
-		this.render();
+		if (changed) this.render();
 	}
 
 	#handleContext(event) {

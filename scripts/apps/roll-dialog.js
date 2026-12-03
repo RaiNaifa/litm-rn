@@ -37,10 +37,74 @@ const hasVisibleRoteHTML = (value) => {
 
 export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	static #instances = new Set();
+	static #pendingGroupRequest(fellowshipId) {
+		const request = game.items.get(fellowshipId)?.getFlag("litm-rn", "groupRollRequest");
+		if (!request) return null;
+		// A player can complete the roll while the Narrator is offline.
+		const completed = game.messages.some((message) =>
+			message.rolls?.some((roll) => roll.options.groupRequestId === request.id),
+		);
+		return completed ? null : request;
+	}
+
+	/** Close the requested group view on each participating client. */
+	static finishGroupRoll(fellowshipId) {
+		const fellowship = game.items.get(fellowshipId);
+		if (game.user.isGM && game.users.activeGM?.id === game.user.id &&
+			fellowship?.getFlag("litm-rn", "groupRollRequest")) {
+			void fellowship.unsetFlag("litm-rn", "groupRollRequest");
+		}
+		for (const dialog of this.#instances) {
+			if (dialog.camp || getActorFellowshipId(dialog.actor) !== fellowshipId) continue;
+			if (dialog._currentTab !== "group" && !dialog._groupParticipant) continue;
+			dialog._groupParticipant = false;
+			dialog._currentTab = "quick";
+			dialog._subtab = "";
+			dialog.type = "quick";
+			dialog._groupApproval = { state: "draft", power: null, userId: "" };
+			if (dialog.rendered) void dialog.close();
+		}
+	}
+
+	/** Apply shared group controls to the open fellowship roll on this client. */
+	static updateGroupControls(data) {
+		for (const dialog of this.#instances) {
+			if (!dialog.rendered || dialog._currentTab !== "group") continue;
+			if (getActorFellowshipId(dialog.actor) !== data.fellowshipId) continue;
+			dialog.receiveUpdate({ ...data, actorId: dialog.actorId });
+		}
+	}
+
+	/** Open a requested group roll for an owned fellowship hero. */
+	static receiveGroupRequest(data) {
+		if (game.user.isGM || !data.fellowshipId) return;
+		const members = getFellowshipActors(data.fellowshipId).filter(
+			(actor) => actor.type === "character" && actor.isOwner,
+		);
+		const opened = [...this.#instances].filter((dialog) =>
+			dialog.rendered && !dialog.camp && members.some((actor) => actor.id === dialog.actorId),
+		);
+		const actor = members.find((member) => member.id === game.user.character?.id) ?? members[0];
+		if (!actor) return;
+
+		const update = {
+			...data, currentTab: "group", subtab: "", type: "quick",
+			rollApproval: { state: "approved", power: data.power, userId: data.userId },
+		};
+		if (opened.length) {
+			for (const dialog of opened) {
+				dialog.receiveUpdate({ ...update, actorId: dialog.actorId });
+				dialog.render({ force: true });
+			}
+		} else {
+			actor.sheet.updateRollDialog({ ...update, actorId: actor.id });
+			actor.sheet.renderRollDialog();
+		}
+	}
 
 	static DEFAULT_OPTIONS = {
 		classes: ["litm", "litm--roll"],
-		position: { width: 900, height: 700 },
+		position: { width: 830, height: 650 },
 		window: {
 			resizable: true,
 		},
@@ -48,7 +112,15 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	};
 
 	static PARTS = {
-		main: { template: "systems/litm-rn/templates/apps/roll-dialog.html" },
+		main: {
+			template: "systems/litm-rn/templates/apps/roll-dialog.html",
+			scrollable: [
+				".litm--roll-tab-body",
+				".litm--roll-selected-tags",
+				".litm--roll-group-selected",
+				".litm--roll-columns",
+			],
+		},
 	};
 
 	static create({ actorId, speaker, shouldRoll, type, title, id }) {
@@ -64,6 +136,20 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	// ── Preserve scroll across re-renders ──
 
 	async render(renderOptions = {}, legacyOptions = {}) {
+		if (!game.user.isGM && !this.camp && !this.rendered) {
+			const request = LitmRollDialog.#pendingGroupRequest(getActorFellowshipId(this.actor));
+			if (request && this.actor?.isOwner && this._restoredRequestId !== request.id) {
+				this._restoredRequestId = request.id;
+				this.receiveUpdate({
+					...request, actorId: this.actorId, currentTab: "group", subtab: "", type: "quick",
+					rollApproval: { state: "approved", power: request.power, userId: request.userId },
+				});
+			} else if (!request && this._currentTab === "group") {
+				this._currentTab = "quick";
+				this._groupParticipant = false;
+				this._groupApproval = { state: "draft", power: null, userId: "" };
+			}
+		}
 		const options =
 			typeof renderOptions === "boolean"
 				? { ...legacyOptions, force: renderOptions }
@@ -73,30 +159,17 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		LitmRollDialog.#instances.add(this);
 		this.#registerUpdateHooks();
 		game.tooltip?.deactivate?.();
-		const scrollEl =
-			this.element?.querySelector(".litm--roll-columns") ||
-			this.element?.querySelector(".litm--roll-tab-body");
-		const saved = scrollEl
-			? { top: scrollEl.scrollTop, left: scrollEl.scrollLeft }
-			: null;
 		const result = await super.render(options);
 		const titleElement = this.element?.querySelector(".window-title");
 		if (titleElement) titleElement.textContent = this.title;
-		if (saved) {
-			const el =
-				this.element?.querySelector(".litm--roll-columns") ||
-				this.element?.querySelector(".litm--roll-tab-body");
-			if (el) {
-				el.scrollTop = saved.top;
-				el.scrollLeft = saved.left;
-			}
-		}
 		return result;
 	}
 
 	/** Open the GM roll dialog with tabs for all fellowship characters, or toggle if already open */
 	static toggleGmDialog(fellowshipId) {
 		if (!game.user.isGM) return;
+		const selected = canvas.tokens?.controlled?.find((token) => token.actor?.type === "character")?.actor;
+		if (selected) return selected.sheet.renderRollDialog({ toggle: true });
 		if (game.litm?.gmRollDialog?.rendered) {
 			game.litm.gmRollDialog.close();
 			game.litm.gmRollDialog = null;
@@ -119,7 +192,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			ui.notifications.warn("Litm.ui.add-heroes-for-rolls", { localize: true });
 			return;
 		}
-		this.openForGm(member.id);
+		this.openForGm(member.id, { group: true });
 	}
 
 	static roll({
@@ -136,6 +209,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		fellowshipId = null,
 		sacrifice = null,
 		isGroup = false,
+		groupRequestId = null,
 		campBonus = 0,
 		campLabel = "",
 		campFellowshipId = null,
@@ -295,6 +369,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				tokenId: getActorTokenId(actorId, speaker?.token),
 				targetIds: [...(game.user.targets ?? [])].map((token) => token.id),
 				sacrifice,
+				groupRequestId,
 				isGroup,
 				rote: isGroup ? null : rote,
 			},
@@ -312,7 +387,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
 		return roll
 			.toMessage({
-				speaker,
+				speaker: isGroup && game.user.isGM ? { alias: game.user.name, actor: null, token: null, scene: null } : speaker,
 				flavor,
 				flags: {
 					"litm-rn": {
@@ -332,7 +407,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				},
 			})
 			.then(async (res) => {
-				Sockets.dispatch("clearRollApproval", { actorId });
+				if (!isGroup) Sockets.dispatch("clearRollApproval", { actorId });
 				if (game.user.isGM) {
 					const automation = await game.litm.runRoteAutomation?.({
 						actorId,
@@ -364,7 +439,10 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 						_outcome: roll.outcome?.label ?? null,
 					});
 				}
-				if (fellowshipId) game.litm?.resetGroupRollSelections?.(fellowshipId);
+				if (isGroup && fellowshipId) {
+					game.litm.resetGroupRollSelections(fellowshipId);
+					return res;
+				}
 				const actor = res.rolls[0]?.actor ?? game.actors.get(actorId);
 				actor?.sheet.resetRollDialog();
 				const gmDialog = game.litm?.gmRollDialog;
@@ -487,7 +565,17 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		state: "draft",
 		proposerId: "",
 	};
-	_rollApproval = { state: "draft", power: null, userId: "" };
+	_personalApproval = { state: "draft", power: null, userId: "" };
+	_groupApproval = { state: "draft", power: null, userId: "" };
+
+	get _rollApproval() {
+		return this._currentTab === "group" ? this._groupApproval : this._personalApproval;
+	}
+
+	set _rollApproval(value) {
+		if (this._currentTab === "group") this._groupApproval = value;
+		else this._personalApproval = value;
+	}
 	_selectedRoteKey = "";
 	_roteCandidates = [];
 
@@ -603,8 +691,19 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 
 	/** Returns the actor's selection Map: Map<ref, Map<tagId, string>> */
+	#selectionOwner(actorId = this.actorId) {
+		return this._currentTab === "group"
+			? LitmRollDialog.groupSelectionKey(getActorFellowshipId(this.actor), actorId)
+			: actorId;
+	}
+
+	/** Identify one hero's contribution to a specific fellowship roll. */
+	static groupSelectionKey(fellowshipId, actorId) {
+		return `group:${fellowshipId}:${actorId}`;
+	}
+
 	#getSelection() {
-		return game.litm?.rollSelection?.get(this.actorId) ?? new Map();
+		return game.litm?.rollSelection?.get(this.#selectionOwner()) ?? new Map();
 	}
 
 	/** Returns the tagId→state Map for a given ref within this actor's selection */
@@ -615,7 +714,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	/** Returns the GM's ref map: Map<tagId, string> */
 	#getGmRefMap(ref) {
 		if (!game.user.isGM || !game.litm?.gmRollSelection) return new Map();
-		return game.litm.gmRollSelection.get(game.user.id)?.get(ref) ?? new Map();
+		return game.litm.gmRollSelection.get(getActorFellowshipId(this.actor))?.get(ref) ?? new Map();
 	}
 
 	/** Gets state for a tag in its ref, or empty string */
@@ -770,7 +869,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			);
 
 			for (const char of allChars) {
-				const charSel = game.litm.rollSelection?.get(char.id);
+				const charSel = game.litm.rollSelection?.get(LitmRollDialog.groupSelectionKey(fellowshipId, char.id));
 				if (!charSel) continue;
 				const participantTags = [];
 				for (const [ref, tagMap] of charSel) {
@@ -905,13 +1004,16 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		// GM selections (any ref type) — Narrator participant
 		const gmTags = [];
 		if (game.litm.gmRollSelection) {
-			for (const [, refMap] of game.litm.gmRollSelection) {
+			for (const [ownerId, refMap] of game.litm.gmRollSelection) {
+				if (ownerId !== fellowshipId) continue;
 				for (const [ref, tagMap] of refMap) {
 					if (tagMap.size === 0) continue;
 					for (const [tagId, state] of tagMap) {
 						let srcTag = null;
 						let ownerId = null;
-						if (ref === "story") {
+						if (ref === "fellowship") {
+							srcTag = this.#findFellowshipTag(tagId);
+						} else if (ref === "story") {
 							try {
 								const storyConfig = SharedStorage.readStoryConfig() || {};
 								srcTag = (storyConfig.tags || []).find((t) => t.id === tagId);
@@ -1427,13 +1529,14 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		// ── FELLOWSHIP COLUMN ──
 
 		const fellowshipItem = actor.system?.fellowship;
+		const gmGroup = game.user.isGM && !!fellowshipItem && this._currentTab === "group";
 		if (fellowshipItem) {
 			const sys = fellowshipItem.system;
 			const allTags = sys?.allTags ?? [];
 			const tagArr = allTags.map((t) => {
 				const obj =
 					t instanceof foundry.abstract.DataModel ? t.toObject() : { ...t };
-				return this.#enrichTag(obj, "fellowship");
+				return this.#enrichTag(obj, "fellowship", false, gmGroup);
 			});
 			// Use the fellowship's themeTag as the section title
 			const rawTheme = sys?.themeTag;
@@ -1443,6 +1546,8 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 							? rawTheme.toObject()
 							: { ...rawTheme },
 						"fellowship",
+						false,
+						gmGroup,
 					)
 				: null;
 			const fellowLevel = sys?.level || "origin";
@@ -1468,7 +1573,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 
 		const sharedSelection = this.#getSelection().get("fellowship");
-		if (sharedSelection?.size) {
+		if (!gmGroup && sharedSelection?.size) {
 			const powerTags = [];
 			const weaknessTags = [];
 			for (const [tagId, state] of sharedSelection) {
@@ -1606,7 +1711,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const fellowMembers = [];
 		if (fellowshipId) {
 			const members = getFellowshipActors(fellowshipId).filter(
-				(member) => member.id !== actor.id,
+				(member) => gmGroup || member.id !== actor.id,
 			);
 			for (const member of members) {
 				const ref = member.uuid;
@@ -1619,7 +1724,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 								this.#isTagSelectedForRoll(t.id, ref),
 						)
 						.map((t) => {
-							const e = this.#enrichTag({ ...t, type: t.type || "tag" }, ref);
+							const e = this.#enrichTag({ ...t, type: t.type || "tag" }, ref, false, gmGroup);
 							e.displayName = this.#shouldHidePrivateTag(t, member)
 								? this.#maskTagName(t)
 								: t.name;
@@ -1635,6 +1740,8 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 							const e = this.#enrichTag(
 								{ ...t, type: t.type || "status" },
 								ref,
+								false,
+								gmGroup,
 							);
 							e.displayName = this.#shouldHidePrivateTag(t, member)
 								? this.#maskTagName(t)
@@ -1646,7 +1753,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 					(r) => r.fellowActorId === member.id,
 				);
 				let relationshipTag = null;
-				if (relationship) {
+				if (relationship && !gmGroup) {
 					const source =
 						relationship instanceof foundry.abstract.DataModel
 							? relationship.toObject()
@@ -1994,7 +2101,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			const allChars = getFellowshipActors(fellowshipId).filter(
 				(member) => member.type === "character",
 			);
-			const actorIds = new Set(allChars.map((a) => a.id));
+			const actorIds = new Set(allChars.map((a) => LitmRollDialog.groupSelectionKey(fellowshipId, a.id)));
 			let maxSelections = 0;
 			let maxBurned = 0;
 			for (const [actorId, refMap] of game.litm.rollSelection) {
@@ -2013,7 +2120,8 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			}
 			// Also check GM selections for burned
 			if (game.litm.gmRollSelection) {
-				for (const [, refMap] of game.litm.gmRollSelection) {
+				for (const [ownerId, refMap] of game.litm.gmRollSelection) {
+				if (ownerId !== fellowshipId) continue;
 					let gmBurned = 0;
 					for (const [, tagMap] of refMap) {
 						for (const [, state] of tagMap) {
@@ -2050,7 +2158,13 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 					: t("Litm.camp.duration-sojourn"),
 			currentTab: this._currentTab,
 			subtab: this._subtab,
-			sourceTab: this._sourceTab,
+			sourceTab: gmGroup && this._sourceTab === "hero" ? "fellowship" : this._sourceTab,
+			gmGroup,
+			playerGroup: !game.user.isGM && this.actor.isOwner && !!LitmRollDialog.#pendingGroupRequest(fellowshipId),
+			requestRoll: gmGroup
+				? !groupSelected.heroes.length && !groupSelected.fellowship.length
+				: !flatSelectedTags.length && !Number(this._modifier) && !Number(this._might),
+			fellowshipItem,
 			flatSelectedTags,
 			roteCandidates: displayedRotes,
 			heroGroups,
@@ -2175,10 +2289,12 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		form.querySelectorAll("[data-tab]:not([data-subtab])").forEach((el) => {
 			el.addEventListener("click", (event) => {
 				const tab = event.currentTarget.dataset.tab;
+				if (tab === "group" && game.user.isGM) this._sourceTab = "fellowship";
 				this._currentTab = tab;
 				this._subtab = "";
 				if (tab === "quick") this.type = "quick";
 				else if (tab === "detailed") this.type = "tracked";
+				else if (tab === "group") this.type = "quick";
 				this.#clearInvalidTradeMode();
 				this.#saveState();
 				this.render();
@@ -2298,12 +2414,12 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 						event.currentTarget.dataset;
 					if (!id || !ref) return;
 					if (selectionKind === "gm") {
-						game.litm?.gmRemoveTagFromRoll?.(game.user.id, ref, id);
+						game.litm?.gmRemoveTagFromRoll?.(getActorFellowshipId(this.actor), ref, id);
 					} else {
 						const actorId = selectionActorId || this.actorId;
 						const actor = game.actors.get(actorId);
 						if (!game.user.isGM && !actor?.isOwner) return;
-						game.litm?.removeTagFromRoll?.(actorId, ref, id);
+						game.litm?.removeTagFromRoll?.(this.#selectionOwner(actorId), ref, id);
 					}
 				});
 			});
@@ -2432,6 +2548,11 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		form.querySelectorAll("[data-actor-tab]").forEach((el) => {
 			el.addEventListener("click", (event) => {
 				const actorId = event.currentTarget.dataset.actorTab;
+				if (this._currentTab === "group") {
+					this._currentTab = this.type === "tracked" ? "detailed" : "quick";
+					this._sourceTab = "hero";
+					if (actorId === this.actorId) this.render();
+				}
 				if (actorId && actorId !== this.actorId) {
 					this.#saveState();
 					this.actorId = actorId;
@@ -2456,12 +2577,13 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		toggleOnly = false,
 		selectionActorId = this.actorId,
 	) {
+		const ownerId = this.#selectionOwner(selectionActorId);
 		const refMap =
-			game.litm?.rollSelection?.get(selectionActorId)?.get(ref) ?? new Map();
+			game.litm?.rollSelection?.get(ownerId)?.get(ref) ?? new Map();
 		const isPresent = refMap.has(id);
 		const current = refMap.get(id) || "";
 		if (toggleOnly && isPresent) {
-			game.litm?.removeTagFromRoll?.(selectionActorId, ref, id);
+			game.litm?.removeTagFromRoll?.(ownerId, ref, id);
 			return;
 		}
 
@@ -2535,8 +2657,8 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 
 		if (nextState === null)
-			game.litm?.removeTagFromRoll?.(selectionActorId, ref, id);
-		else game.litm?.addTagToRoll?.(selectionActorId, ref, id, nextState);
+			game.litm?.removeTagFromRoll?.(ownerId, ref, id);
+		else game.litm?.addTagToRoll?.(ownerId, ref, id, nextState);
 	}
 
 	/** Extract story tags and statuses from any actor (works for characters, challenges, etc.) */
@@ -2900,7 +3022,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				}
 			}
 		}
-		const rollType = this.camp ? "tracked" : (type ?? this.type);
+		const rollType = isGroup ? "quick" : this.camp ? "tracked" : (type ?? this.type);
 		const typeLabel =
 			rollType === "reaction" || rollType === "mitigate"
 				? t("Litm.ui.roll-reaction")
@@ -2929,6 +3051,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			participants: groupData?.participants?.length
 				? groupData.participants
 				: null,
+			groupRequestId: isGroup ? this.actor.system.fellowship?.getFlag("litm-rn", "groupRollRequest")?.id : null,
 			fellowshipId: isGroup ? getActorFellowshipId(this.actor) : null,
 			isGroup,
 			campBonus: Number(this.camp?.bonus) || 0,
@@ -3152,14 +3275,19 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 
 	/** Approve the current total power and synchronize it with actor owners. */
-	#approveRoll() {
+	async #approveRoll() {
 		this._rollApproval = {
 			state: "approved",
 			power: this.totalPower,
 			userId: this._rollApproval.userId || game.user.id,
 		};
 		this.#saveState();
-		Sockets.dispatch("approveRoll", this.#rollModerationData());
+		if (this._currentTab === "group") {
+			const fellowship = this.actor.system.fellowship;
+			const request = { ...this.#rollModerationData(), fellowshipId: fellowship.id, id: foundry.utils.randomID() };
+			await fellowship.setFlag("litm-rn", "groupRollRequest", request);
+			Sockets.dispatch("requestGroupRoll", request);
+		} else Sockets.dispatch("approveRoll", this.#rollModerationData());
 		this.render();
 	}
 
@@ -3196,7 +3324,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			return;
 		this._rollApproval = { state: "draft", power: null, userId: "" };
 		this.#saveState();
-		Sockets.dispatch("clearRollApproval", { actorId: this.actorId });
+		if (this._currentTab !== "group") Sockets.dispatch("clearRollApproval", { actorId: this.actorId });
 		if (rerender && this.rendered) this.render();
 	}
 
@@ -3209,7 +3337,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			tradeMode: this._tradeMode,
 			selectedRoteKey: this._selectedRoteKey,
 			sacrifice: { ...this._sacrifice },
-			rollApproval: { ...this._rollApproval },
+			rollApproval: { ...this._personalApproval },
 		});
 	}
 
@@ -3242,6 +3370,14 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 
 	_dispatchUpdate() {
+		if (this._currentTab === "group") {
+			Sockets.dispatch("updateGroupControls", {
+				fellowshipId: getActorFellowshipId(this.actor),
+				modifier: this._modifier,
+				might: this._might,
+			});
+			return;
+		}
 		Sockets.dispatch("updateRollDialog", {
 			actorId: this.actorId,
 			modifier: this._modifier,
@@ -3267,7 +3403,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 
 	/** Open or retarget the Narrator's single reusable roll dialog. */
-	static openForGm(actorId, { camp = null, type = null } = {}) {
+	static openForGm(actorId, { camp = null, type = null, group = false } = {}) {
 		if (!game.user.isGM || !actorId) return null;
 		let dialog = game.litm?.gmRollDialog;
 		if (!(dialog instanceof LitmRollDialog)) {
@@ -3280,18 +3416,12 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			dialog.switchTab(actorId);
 		}
 		const previousCamp = dialog.camp;
-		const nextType =
-			type ?? (camp ? "tracked" : previousCamp ? "quick" : dialog.type);
+		const nextType = group ? "quick" : type ?? (camp ? "tracked" : previousCamp || dialog._currentTab === "group" ? "quick" : dialog.type);
 		dialog.receiveUpdate({
 			actorId,
 			camp,
 			type: nextType,
-			currentTab:
-				camp || nextType === "tracked"
-					? "detailed"
-					: previousCamp
-						? "quick"
-						: dialog._currentTab,
+			currentTab: group ? "group" : camp || nextType === "tracked" ? "detailed" : "quick",
 			subtab: "",
 		});
 		dialog.render({ force: true });
@@ -3502,6 +3632,13 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		this._roteTooltipEls = [];
 	}
 
+	#findFellowshipTag(id) {
+		const tag = this.actor.system.fellowship?.system.allTags.find(
+			(entry) => entry.id === id,
+		);
+		return tag?.toObject?.() ?? tag;
+	}
+
 	/** Build the groupSelected object for the Group tab top block */
 	#buildGroupSelected(fellowshipId, fellowshipItem) {
 		const result = { heroes: [], fellowship: [], story: [] };
@@ -3513,7 +3650,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				(member) => member.type === "character",
 			);
 			for (const char of allChars) {
-				const charSel = game.litm.rollSelection?.get(char.id);
+				const charSel = game.litm.rollSelection?.get(LitmRollDialog.groupSelectionKey(fellowshipId, char.id));
 				if (!charSel) continue;
 				const tags = [];
 				for (const [ref, tagMap] of charSel) {
@@ -3568,8 +3705,9 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		// Fellowship: selected fellowship tags from all actors (deduplicated)
 		if (fellowshipItem) {
 			const seenTagIds = new Set();
-			for (const [selectedActorId, refMap] of game.litm.rollSelection ?? []) {
-				const fellowMap = refMap.get("fellowship");
+			for (const member of getFellowshipActors(fellowshipId)) {
+				const selectedActorId = member.id;
+				const fellowMap = game.litm.rollSelection.get(LitmRollDialog.groupSelectionKey(fellowshipId, selectedActorId))?.get("fellowship");
 				if (!fellowMap) continue;
 				for (const [tagId, state] of fellowMap) {
 					if (seenTagIds.has(tagId)) continue;
@@ -3598,12 +3736,15 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
 		// Story (Narrator column): all GM selections (any ref type)
 		if (game.litm.gmRollSelection) {
-			for (const [, refMap] of game.litm.gmRollSelection) {
+			for (const [ownerId, refMap] of game.litm.gmRollSelection) {
+				if (ownerId !== fellowshipId) continue;
 				for (const [ref, tagMap] of refMap) {
 					if (tagMap.size === 0) continue;
 					for (const [tagId, state] of tagMap) {
 						let srcTag = null;
-						if (ref === "story") {
+						if (ref === "fellowship") {
+							srcTag = this.#findFellowshipTag(tagId);
+						} else if (ref === "story") {
 							try {
 								const storyConfig = SharedStorage.readStoryConfig() || {};
 								srcTag = (storyConfig.tags || []).find((t) => t.id === tagId);
@@ -3644,7 +3785,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	/** Cycle a tag in the GM's roll selection (used in Group tab for story/scene tags) */
 	#gmCycleTag(id, ref, shiftKey, toggleOnly = false, retainEmpty = false) {
 		if (!game.user.isGM) return;
-		const userId = game.user.id;
+		const userId = getActorFellowshipId(this.actor);
 		const refMap =
 			game.litm?.gmRollSelection?.get(userId)?.get(ref) ?? new Map();
 		const isPresent = refMap.has(id);
@@ -3655,7 +3796,9 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 
 		let srcTag = null;
-		if (ref === "story") {
+		if (ref === "fellowship") {
+			srcTag = this.#findFellowshipTag(id);
+		} else if (ref === "story") {
 			try {
 				const config = SharedStorage.readStoryConfig() || {};
 				srcTag = (config.tags || []).find((t) => t.id === id);
@@ -3743,9 +3886,12 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (tradeMode !== undefined) this._tradeMode = tradeMode;
 		if (selectedRoteKey !== undefined) this._selectedRoteKey = selectedRoteKey;
 		if (sacrifice) this._sacrifice = { ...this._sacrifice, ...sacrifice };
-		if (rollApproval)
-			this._rollApproval = { ...this._rollApproval, ...rollApproval };
-		if (currentTab) this._currentTab = currentTab;
+		if (currentTab === "group" && (game.user.isGM || LitmRollDialog.#pendingGroupRequest(getActorFellowshipId(this.actor)))) {
+			this._currentTab = "group";
+			this._groupParticipant = !game.user.isGM;
+			this._sourceTab = game.user.isGM ? "fellowship" : "hero";
+		} else if (currentTab && currentTab !== "group") this._currentTab = currentTab;
+		if (rollApproval) this._rollApproval = { ...this._rollApproval, ...rollApproval };
 		if (subtab !== undefined) this._subtab = subtab;
 		if (type) this.type = type;
 		if (camp !== undefined) {
@@ -3766,6 +3912,12 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
 	/** Switch to a different actor's tab in the dialog (preserves per-actor state) */
 	switchTab(actorId) {
+		if (this._currentTab === "group") {
+			this._currentTab = "quick";
+			this._sourceTab = "hero";
+			this.type = "quick";
+			if (this.rendered && actorId === this.actorId) this.render();
+		}
 		if (actorId === this.actorId) return;
 		this.#saveState();
 		this.actorId = actorId;
