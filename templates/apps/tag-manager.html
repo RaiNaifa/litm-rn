@@ -26,8 +26,7 @@
       {{#if (and @root.isGM (lookup @root.rollSelMap tag.id))}}
         <div class="litm--roll-selected-indicators">
           {{#each (lookup @root.rollSelMap tag.id) as |sel|}}
-            <img class="litm--roll-selected-portrait" src="{{sel.portrait}}"
-              alt="" draggable="false" data-tooltip="{{sel.actorName}}" />
+            {{litmPortrait sel.portrait class="litm--roll-selected-portrait" data-tooltip=sel.actorName}}
           {{/each}}
         </div>
       {{/if}}
@@ -230,16 +229,7 @@
   {{/if}}
 {{/inline}}
 
-{{#*inline 'actorBlock' actor sectionRef editingId parentSection}}
-<div class="litm--tm-actor{{ifThen (or actor.hidden actor.hideFromPlayers) ' litm--tm-hidden' ''}}"
-  data-ref="{{actor.ref}}" data-section="{{sectionRef}}" data-parent-section="{{parentSection}}">
-  <div class="litm--tm-actor-head">
-    <img src="{{actor.img}}" alt="" class="litm--tm-actor-img"
-      data-action="open-sheet" data-ref="{{actor.ref}}"
-      data-tooltip="{{localize 'Litm.ui.open-sheet'}}" />
-    <div class="litm--tm-actor-info">
-      <div class="litm--tm-actor-name"
-        {{#if @root.isGM}}draggable="true" data-action="reorder-actor"{{/if}}>{{actor.name}}</div>
+{{#*inline 'actorControls' actor}}
       <div class="litm--tm-btn-row">
         {{!-- Remove from manager (first, with right margin) --}}
         {{#if actor.sceneControls}}
@@ -291,6 +281,17 @@
 		{{#if actor.supportsLimits}}<button type="button" data-action="add-limit" data-section="actor-{{actor.ref}}" data-tooltip="{{localize 'Litm.ui.add-limit'}}"><span class="litm--tm-add-icon litm--tm-add-icon-limit" aria-hidden="true"></span></button>{{/if}}
         {{/if}}
       </div>
+{{/inline}}
+
+{{#*inline 'actorBlock' actor sectionRef editingId parentSection}}
+<div class="litm--tm-actor{{ifThen (or actor.hidden actor.hideFromPlayers) ' litm--tm-hidden' ''}}"
+  data-ref="{{actor.ref}}" data-section="{{sectionRef}}" data-parent-section="{{parentSection}}">
+  <div class="litm--tm-actor-head">
+    {{litmPortrait actor.img class="litm--tm-actor-img" data-action="open-sheet" data-ref=actor.ref data-tooltip=(localize 'Litm.ui.open-sheet')}}
+    <div class="litm--tm-actor-info">
+      <div class="litm--tm-actor-name"
+        {{#if @root.isGM}}draggable="true" data-action="reorder-actor"{{/if}}>{{actor.name}}</div>
+      {{> actorControls actor=actor}}
     </div>
     <button type="button" class="litm--tm-actor-collapse"
       data-action="toggle-collapse" data-collapse-id="{{actor.collapseId}}"
@@ -304,6 +305,51 @@
 </div>
 {{/inline}}
 
+{{#if ribbon}}
+<div class="litm--ribbon-tags" data-section="{{ribbon.tab}}">
+  {{#if (and (eq ribbon.tab "fellowship") activeFellowship)}}
+  <button type="button" class="litm--ribbon-fellowship" aria-label="{{activeFellowship.name}}" data-tooltip-text="{{activeFellowship.name}}">
+    {{litmPortrait activeFellowship.img}}
+  </button>
+  {{/if}}
+  {{#each ribbon.groups}}
+    {{#each tags}}
+      {{> tagItem tag=this ref=../ref readonly=../readonly}}
+      {{#if (eq type "limit")}}
+      <template data-limit-card><div class="litm litm--ribbon-card" data-section="{{../ref}}" data-ref="{{../ref}}" data-limit-id="{{id}}">
+        <strong>{{name}}</strong>
+        {{> tagList tags=containedStatuses ref=../ref}}
+      </div></template>
+      {{/if}}
+    {{/each}}
+  {{/each}}
+  {{#if (eq ribbon.tab "story")}}
+    {{#each storyThemes as |theme|}}
+    <button type="button" class="litm--ribbon-theme" data-item-id="{{theme.id}}" aria-label="{{theme.name}}">
+      {{litmPortrait theme.img}}
+      <template><div class="litm litm--ribbon-card litm--tm-story-theme" data-ref="{{theme.ref}}">
+        <strong>{{theme.name}}</strong>
+        {{#if @root.isGM}}<div class="litm--tm-btn-row"><button type="button" data-action="remove-story-theme" data-item-id="{{theme.id}}" data-tooltip="{{localize 'Litm.ui.remove-from-manager'}}"><i class="fas fa-times"></i></button></div>{{/if}}
+        {{> tagList tags=theme.powerTags ref=theme.ref readonly=true}}
+        {{> tagList tags=theme.weaknessTags ref=theme.ref readonly=true}}
+      </div></template>
+    </button>
+    {{/each}}
+  {{/if}}
+</div>
+<div class="litm--ribbon-actors">
+  {{#each ribbon.actors}}
+  <button type="button" class="litm--ribbon-portrait" data-ref="{{ref}}" data-tooltip-direction="DOWN" aria-label="{{name}}">
+    {{litmPortrait img}}
+    <template><div class="litm litm--ribbon-card" data-actor-card data-ref="{{ref}}">
+      <strong>{{name}}</strong>
+      {{> actorControls actor=this}}
+      {{> tagList tags=tags ref=ref isOwner=isOwner}}
+    </div></template>
+  </button>
+  {{/each}}
+</div>
+{{else}}
 <div class="litm--tm-content">
   <div class="litm--tm-column" data-column="fellowship">
   <section class="litm--tm-section" data-section="fellowship">
@@ -325,9 +371,7 @@
 		</div>
 		{{/if}}
         <div class="litm--tm-fellowship-header">
-          <img src="{{activeFellowship.img}}" alt="" class="litm--tm-fellowship-img"
-            data-action="open-fellowship"
-            data-tooltip="{{localize 'Litm.ui.open-sheet'}}" />
+          {{litmPortrait activeFellowship.img class="litm--tm-fellowship-img" data-action="open-fellowship" data-tooltip=(localize 'Litm.ui.open-sheet')}}
           <span class="litm--tm-fellowship-name">{{activeFellowship.themebook}}</span>
           <span class="litm--tm-might-indicator litm--tm-fellowship-might litm--tm-might-{{activeFellowship.level}}"></span>
           {{#if @root.isGM}}
@@ -407,9 +451,7 @@
         {{#each storyThemes as |theme|}}
         <div class="litm--tm-fellowship-selected litm--tm-story-theme" data-item-id="{{theme.id}}">
           <div class="litm--tm-fellowship-header">
-            <img src="{{theme.img}}" alt="" class="litm--tm-fellowship-img"
-              data-action="open-story-theme" data-item-id="{{theme.id}}"
-              data-tooltip="{{localize 'Litm.ui.open-sheet'}}" />
+            {{litmPortrait theme.img class="litm--tm-fellowship-img" data-action="open-story-theme" data-item-id=theme.id data-tooltip=(localize 'Litm.ui.open-sheet')}}
             <span class="litm--tm-fellowship-name litm--tm-story-theme-drag-handle"
               draggable="true" data-action="reorder-story-theme">{{theme.name}}</span>
             <span class="litm--tm-might-indicator litm--tm-story-theme-might litm--tm-might-{{theme.level}}"></span>
@@ -498,3 +540,4 @@
   </section>
   </div>
 </div>
+{{/if}}

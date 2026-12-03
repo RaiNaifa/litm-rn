@@ -16,6 +16,7 @@ import {
 	localize as t,
 } from "../utils.js";
 import { requestBackgroundRender } from "./background-render.js";
+import { updateTagRibbon } from "./tag-ribbon.js";
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
 const { AbstractSidebarTab } = foundry.applications.sidebar;
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -23,6 +24,22 @@ const { fromUuidSync } = foundry.utils;
 
 let _skipEffectHook = 0;
 const deferredEffectManagers = new Set();
+
+// Older actor effects can store a status as a tag with marked tiers.
+function actorTagType(flags) {
+	const { type, values } = flags;
+	if (type === "status" || type === "limit" || type === "might") return type;
+	if (type !== "tag" && values?.length === 3) return "might";
+	return values?.some(Boolean) ? "status" : "tag";
+}
+
+function canReadStoryTheme(item, user) {
+	return (
+		item?.type === "story" &&
+		!!user &&
+		(user.isGM || item.testUserPermission(user, "OBSERVER"))
+	);
+}
 
 function requestEffectRender(manager) {
 	if (_skipEffectHook) deferredEffectManagers.add(manager);
@@ -349,7 +366,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	async #handleCrudDelegation(data) {
 		if (data.operation === "scratch-story-theme-tag") {
 			const item = game.items?.get(data.itemId);
-			if (!item || item.type !== "story") return;
+			if (!canReadStoryTheme(item, game.users.get(data.user))) return;
 			if (item.system.themeTag?.id === data.tagId) {
 				await item.update({ "system.themeTag.isScratched": true });
 				game.litm?.removeTagFromAllRolls?.(data.tagId);
@@ -368,6 +385,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			return;
 		}
 		if (data.operation === "link-story-theme") {
+			if (
+				!canReadStoryTheme(
+					game.items.get(data.itemId),
+					game.users.get(data.user),
+				)
+			)
+				return;
 			const current = SharedStorage.readStoryConfig(data.profileId);
 			const storyThemeIds = [
 				...new Set([...(current.storyThemeIds || []), data.itemId]),
@@ -378,17 +402,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			Hooks.callAll("litmStoryTagsUpdated");
 			return;
 		}
-		if (data.operation === "unlink-story-theme") {
-			const current = SharedStorage.readStoryConfig(data.profileId);
-			const storyThemeIds = (current.storyThemeIds || []).filter(
-				(id) => id !== data.itemId,
-			);
-			await SharedStorage.updateStoryConfig({ storyThemeIds }, current, {
-				profileId: data.profileId,
-			});
-			Hooks.callAll("litmStoryTagsUpdated");
-			return;
-		}
+		if (data.operation === "unlink-story-theme") return;
 
 		const scene = data.sceneId ? game.scenes?.get(data.sceneId) : canvas.scene;
 		const getSet = (section) =>
@@ -547,8 +561,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				for (const id of t.statusIds || []) storyStatusIdsInLimits.add(id);
 			}
 		}
-		const storyTags = storyTagsRaw
-			.filter((t) => !storyStatusIdsInLimits.has(t.id))
+		const ribbonStoryTags = storyTagsRaw
 			.map((t) => {
 				if (t.type !== "limit") return t;
 				const statusIds = t.statusIds || [];
@@ -563,6 +576,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				return { ...t, containedStatuses, currentValue };
 			})
 			.sort((a, b) => compareTagTypes(a, b));
+		const storyTags = ribbonStoryTags.filter(
+			(tag) => !storyStatusIdsInLimits.has(tag.id),
+		);
 
 		const orderedStoryThemeIds = storyConfig.storyThemeIds || [];
 		const storyThemeIds = new Set(orderedStoryThemeIds);
@@ -570,7 +586,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			orderedStoryThemeIds.map((id, index) => [id, index]),
 		);
 		const storyThemes = (game.items?.contents ?? [])
-			.filter((item) => item.type === "story" && storyThemeIds.has(item.id))
+			.filter(
+				(item) =>
+					storyThemeIds.has(item.id) && canReadStoryTheme(item, game.user),
+			)
 			.sort((a, b) => storyThemeOrder.get(a.id) - storyThemeOrder.get(b.id))
 			.map((item) => {
 				const system = item.system;
@@ -722,8 +741,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				for (const id of t.statusIds || []) sceneStatusIdsInLimits.add(id);
 			}
 		}
-		const sceneTags = sceneTagsRaw
-			.filter((t) => !sceneStatusIdsInLimits.has(t.id))
+		const ribbonSceneTags = sceneTagsRaw
 			.map((t) => {
 				if (t.type !== "limit") return t;
 				const statusIds = t.statusIds || [];
@@ -738,6 +756,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				return { ...t, containedStatuses, currentValue };
 			})
 			.sort((a, b) => compareTagTypes(a, b));
+		const sceneTags = ribbonSceneTags.filter(
+			(tag) => !sceneStatusIdsInLimits.has(tag.id),
+		);
 
 		const sceneActors = (sceneConfig.actors || [])
 			.map((entry) => {
@@ -795,6 +816,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			...context,
 			isGM,
 			storyTags,
+			ribbonStoryTags,
 			storyThemes,
 			selectedFellowshipId,
 			hasSelection,
@@ -803,6 +825,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			nonFellowshipActors,
 			sceneName: scene?.name || null,
 			sceneTags,
+			ribbonSceneTags,
 			sceneActors,
 			collapsed,
 			editingId: this.#editingTagId,
@@ -905,22 +928,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 								? (flags.value ?? null)
 								: (flags.values?.reduce((last, v, i) => (v ? i : last), -1) ??
 										-1) + 1 || 0,
-					type:
-						rawType === "status"
-							? "status"
-							: rawType === "might"
-								? "might"
-								: rawType === "limit"
-									? "limit"
-									: rawType === "tag"
-										? flags.values?.some((v) => !!v)
-											? "status"
-											: "tag"
-										: flags.values?.length === 3
-											? "might"
-											: flags.values?.some((v) => !!v)
-												? "status"
-												: "tag",
+					type: actorTagType(flags),
 				};
 				// For limit ActiveEffects, build contained statuses and current value
 				if (rawType === "limit" && actor.type !== "challenge") {
@@ -934,7 +942,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 								id: effect.id,
 								name: effect.name,
 								values: ef.values,
-								type: ef.type || "tag",
+								type: actorTagType(ef),
 								isScratched: ef.isScratched,
 								isHindering: ef.isHindering || false,
 								isCrispy: ef.isCrispy || false,
@@ -967,7 +975,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 							id: effect.id,
 							name: effect.name,
 							values: flags.values,
-							type: flags.type || "tag",
+							type: actorTagType(flags),
 							isScratched: flags.isScratched,
 							isHindering: flags.isHindering || false,
 							isCrispy: flags.isCrispy || false,
@@ -1065,7 +1073,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 									id: effect.id,
 									name: effect.name,
 									values: flags.values,
-									type: flags.type || "tag",
+									type: actorTagType(flags),
 									isScratched: flags.isScratched,
 									isHindering: flags.isHindering || false,
 									isCrispy: flags.isCrispy || false,
@@ -1092,7 +1100,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 						tagData = {
 							id: effect.id,
 							name: effect.name,
-							type: flags.type || "tag",
+							type: actorTagType(flags),
 							value: flags.value,
 							values: flags.values,
 							isScratched: flags.isScratched,
@@ -1111,7 +1119,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 										id: e.id,
 										name: e.name,
 										values: f.values,
-										type: f.type || "tag",
+										type: actorTagType(f),
 										isScratched: f.isScratched,
 										isHindering: f.isHindering || false,
 										isCrispy: f.isCrispy || false,
@@ -1474,6 +1482,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 
 	_onRender(context, options) {
 		super._onRender(context, options);
+		if (this === ui.combat) updateTagRibbon(this, context);
 		this.#closeTagContextMenu(false);
 		if (!this.#hooksInitialized) {
 			this.#hooksInitialized = true;
@@ -1708,10 +1717,41 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 
 	// ── Tag context menu ──
 
-	#openTagContextMenu = (event) => {
+	/** Detach a status from its ribbon limit while keeping the status itself. */
+	async detachRibbonStatus(ref, limitId, id) {
+		if (!game.user.isGM) return;
+		await this.#toggleTag(ref, limitId, (limit) => ({
+			...limit,
+			statusIds: (limit.statusIds ?? []).filter((statusId) => statusId !== id),
+		}));
+		await this.render();
+	}
+
+	/** Route tag interactions from the ribbon and its native Foundry tooltips. */
+	handleRibbonTagEvent(event) {
+		const row = event.target.closest("[data-tag-id]");
+		switch (event.type) {
+			case "contextmenu":
+				if (row) this.#openTagContextMenu(event, row);
+				break;
+			case "dragstart":
+				if (row) this.#onDragStart(event);
+				break;
+			case "dragend":
+				this.#onDragEnd(event);
+				break;
+			case "dragover":
+			case "drop":
+				if (row?.dataset.readonly === "true") return;
+				if (event.type === "dragover") this.#onDragOver(event);
+				else return this.#onDrop(event);
+				break;
+		}
+	}
+
+	#openTagContextMenu = (event, trigger = event.currentTarget) => {
 		event.preventDefault();
 		event.stopPropagation();
-		const trigger = event.currentTarget;
 		const doc = getOwningDocument(trigger);
 		const win = getOwningWindow(trigger);
 		const readonly = trigger.dataset.readonly === "true";
@@ -1740,7 +1780,14 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		if (!canManage && isBurnedInRoll) return;
 
 		this.#closeTagContextMenu();
-		this.#contextMenuAnchor = { ref, id, x: event.clientX, y: event.clientY };
+		const ribbon = trigger.closest(".litm--tag-ribbon, .litm--ribbon-card");
+		this.#contextMenuAnchor = {
+			ref,
+			id,
+			ribbon,
+			x: event.clientX,
+			y: event.clientY,
+		};
 		const menu = doc.createElement("div");
 		menu.className = "litm--character-tag-menu";
 		menu.setAttribute("role", "menu");
@@ -1761,6 +1808,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			button.addEventListener("click", async () => {
 				if (!keepOpen) this.#closeTagContextMenu();
 				await callback();
+				if (ribbon) await this.render();
 				if (keepOpen) reopen();
 			});
 			menu.append(button);
@@ -1783,6 +1831,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				button.textContent = value.label || "";
 				button.addEventListener("click", async () => {
 					await action(value.value);
+					if (ribbon) await this.render();
 					reopen();
 				});
 				group.append(button);
@@ -1792,7 +1841,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 
 		if (canManage)
 			addOption(t("Litm.ui.edit"), "fa-solid fa-pen", () =>
-				this["edit-tag"](null, null, { ref, id }),
+				ribbon
+					? this.editRibbonTag(trigger)
+					: this["edit-tag"](null, null, { ref, id }),
 			);
 		if (canManage && game.user.isGM) {
 			addOption(
@@ -1800,6 +1851,15 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				"fa-solid fa-mask",
 				() => this["toggle-private"](null, null, { ref, id }),
 			);
+		}
+		if (game.user.isGM && tag.type === "status") {
+			const limitId =
+				trigger.closest("[data-limit-id]")?.dataset.limitId ??
+				this.#findSourceLimit(ref, id)?.id;
+			if (limitId)
+				addOption(t("Litm.ui.detach-status"), "fas fa-link-slash", () =>
+					this.detachRibbonStatus(ref, limitId, id),
+				);
 		}
 		if (canManage && tag.type === "status") {
 			addValueGroup(
@@ -1905,6 +1965,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		}
 
 		doc.body.append(menu);
+		if (ribbon) {
+			menu.popover = "manual";
+			menu.style.margin = "0";
+			menu.style.insetInlineEnd = "auto";
+			menu.style.bottom = "auto";
+			menu.showPopover();
+		}
 		this.#contextMenu = menu;
 		requestAnimationFrame(() => {
 			const rect = menu.getBoundingClientRect();
@@ -1919,6 +1986,59 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		);
 	};
 
+	/** Start editing a visible ribbon tag in place. */
+	editRibbonTag(row) {
+		const tag = this.#findTag(row.dataset.ref, row.dataset.tagId);
+		if (!tag) return;
+		const text = row.querySelector(".litm--tm-tag-text");
+		if (!text?.isConnected || text.isContentEditable) return;
+		const draggable = row.draggable;
+		row.draggable = false;
+		text.contentEditable = "plaintext-only";
+		const listeners = new AbortController();
+		let cancelled = false;
+		text.addEventListener(
+			"keydown",
+			(event) => {
+				if (event.isComposing || !["Enter", "Escape"].includes(event.key))
+					return;
+				event.preventDefault();
+				event.stopPropagation();
+				cancelled = event.key === "Escape";
+				text.blur();
+			},
+			{ signal: listeners.signal },
+		);
+		text.addEventListener(
+			"blur",
+			async () => {
+				listeners.abort();
+				text.removeAttribute("contenteditable");
+				row.draggable = draggable;
+				if (cancelled) text.textContent = tag.name;
+				else if (text.isConnected && text.textContent.trim() !== tag.name)
+					await this["save-edit-tag"](null, text, {
+						ref: row.dataset.ref,
+						id: row.dataset.tagId,
+					});
+			},
+			{ once: true },
+		);
+		text.focus();
+		getOwningWindow(text).getSelection().selectAllChildren(text);
+	}
+
+	/** Refresh a ribbon tag list while retaining the focused tag and its text selection. */
+	refreshRibbonEditor(container, next) {
+		const editor = container.querySelector(
+			'[contenteditable="plaintext-only"]',
+		);
+		if (!editor) return false;
+		const row = editor.closest("[data-tag-id]");
+		this.#syncManagerNode(container, next, row);
+		return true;
+	}
+
 	#onTagContextOutside = (event) => {
 		if (!this.#contextMenu?.contains(event.target)) this.#closeTagContextMenu();
 	};
@@ -1927,7 +2047,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const anchor = this.#contextMenuAnchor;
 		if (!anchor) return;
 		const trigger = [
-			...(this.element?.querySelectorAll("[data-context-tag]") || []),
+			...((anchor.ribbon ?? this.element)?.querySelectorAll(
+				"[data-context-tag]",
+			) || []),
 		].find(
 			(element) =>
 				element.dataset.tagId === anchor.id &&
@@ -2193,7 +2315,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		);
 	}
 
-	async "add-tag"(event, target, { section }) {
+	async "add-tag"(event, target, { section }, onCreate) {
 		if (section === "story" || section === "scene") {
 			const tagDef = {
 				id: foundry.utils.randomID(),
@@ -2205,8 +2327,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				isCrispy: false,
 				isPermanent: false,
 			};
+			if (onCreate) onCreate(tagDef.id);
+			else this.#setEditingTag(tagDef.id, section);
 			if (game.user.isGM) {
-				this.#setEditingTag(tagDef.id, section);
 				if (section === "scene") {
 					const tags = [...(this.#sceneConfig.tags || [])];
 					tags.push(tagDef);
@@ -2217,7 +2340,6 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 					await this.#setStoryConfig({ tags });
 				}
 			} else {
-				this.#setEditingTag(tagDef.id, section);
 				this.#delegateCrud({
 					section,
 					operation: "add-tag",
@@ -2243,7 +2365,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 						},
 					},
 				]);
-				if (effect) this.#setEditingTag(effect.id, ref);
+				if (effect) {
+					if (onCreate) onCreate(effect.id);
+					else this.#setEditingTag(effect.id, ref);
+				}
 			} catch {
 				/* no-op */
 			}
@@ -2255,8 +2380,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	/** Open the Story Theme picker for the global Story section. */
 	async "add-story-theme"() {
 		const linkedIds = new Set(this.#storyConfig.storyThemeIds || []);
-		const storyThemes = (game.items?.contents ?? []).filter(
-			(item) => item.type === "story",
+		const storyThemes = (game.items?.contents ?? []).filter((item) =>
+			canReadStoryTheme(item, game.user),
 		);
 		const folderById = new Map(
 			(game.folders?.contents ?? []).map((folder) => [folder.id, folder]),
@@ -2361,7 +2486,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			? `${rootItems}${rootFolders}`
 			: `<p class="litm--tm-empty">${t("Litm.ui.no-story-themes")}</p>`;
 
-		const createButton = game.user.isGM
+		const createButton = game.user.can("ITEM_CREATE")
 			? `<button type="button" class="litm--tm-story-pick-create" data-create-story-theme>
           <i class="fas fa-plus"></i>
           <span>${t("Litm.ui.create-story-theme")}</span>
@@ -2494,21 +2619,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	/** Open a Story Theme displayed in the global Story section. */
 	"open-story-theme"(event, target, { itemId }) {
 		const item = game.items?.get(itemId);
-		if (item?.sheet) item.sheet.render({ force: true });
+		if (canReadStoryTheme(item, game.user)) item.sheet.render({ force: true });
 	}
 
 	/** Remove a Story Theme from the manager without deleting its world Item. */
 	async "remove-story-theme"(event, target, { itemId }) {
-		if (!itemId) return;
+		if (!game.user.isGM || !itemId) return;
 		if (!(await confirmDelete("Litm.other.story-theme"))) return;
-		if (!game.user.isGM) {
-			this.#delegateCrud({
-				section: "story",
-				operation: "unlink-story-theme",
-				itemId,
-			});
-			return;
-		}
 
 		const storyThemeIds = (this.#storyConfig.storyThemeIds || []).filter(
 			(id) => id !== itemId,
@@ -2517,7 +2634,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	}
 
 	async #linkStoryTheme(itemId) {
-		if (!itemId) return;
+		if (!canReadStoryTheme(game.items.get(itemId), game.user)) return;
 		if (!game.user.isGM) {
 			this.#delegateCrud({
 				section: "story",
@@ -2533,7 +2650,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		await this.#setStoryConfig({ storyThemeIds });
 	}
 
-	async "add-status"(event, target, { section }) {
+	async "add-status"(event, target, { section }, onCreate) {
 		const def = {
 			id: foundry.utils.randomID(),
 			name: t("Litm.ui.name-status"),
@@ -2545,8 +2662,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			isCrispy: false,
 		};
 		if (section === "story" || section === "scene") {
+			if (onCreate) onCreate(def.id);
+			else this.#setEditingTag(def.id, section);
 			if (game.user.isGM) {
-				this.#setEditingTag(def.id, section);
 				if (section === "scene") {
 					const tags = [...(this.#sceneConfig.tags || [])];
 					tags.push(def);
@@ -2557,7 +2675,6 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 					await this.#setStoryConfig({ tags });
 				}
 			} else {
-				this.#setEditingTag(def.id, section);
 				this.#delegateCrud({
 					section,
 					operation: "add-status",
@@ -2583,7 +2700,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 						},
 					},
 				]);
-				if (effect) this.#setEditingTag(effect.id, ref);
+				if (effect) {
+					if (onCreate) onCreate(effect.id);
+					else this.#setEditingTag(effect.id, ref);
+				}
 			} catch {
 				/* no-op */
 			}
@@ -2592,7 +2712,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		}
 	}
 
-	async "add-might"(event, target, { section }) {
+	async "add-might"(event, target, { section }, onCreate) {
 		const def = {
 			id: foundry.utils.randomID(),
 			name: t("Litm.ui.name-might"),
@@ -2604,8 +2724,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			isCrispy: false,
 		};
 		if (section === "story" || section === "scene") {
+			if (onCreate) onCreate(def.id);
+			else this.#setEditingTag(def.id, section);
 			if (game.user.isGM) {
-				this.#setEditingTag(def.id, section);
 				if (section === "scene") {
 					const tags = [...(this.#sceneConfig.tags || [])];
 					tags.push(def);
@@ -2616,7 +2737,6 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 					await this.#setStoryConfig({ tags });
 				}
 			} else {
-				this.#setEditingTag(def.id, section);
 				this.#delegateCrud({
 					section,
 					operation: "add-might",
@@ -2642,7 +2762,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 						},
 					},
 				]);
-				if (effect) this.#setEditingTag(effect.id, ref);
+				if (effect) {
+					if (onCreate) onCreate(effect.id);
+					else this.#setEditingTag(effect.id, ref);
+				}
 			} catch {
 				/* no-op */
 			}
@@ -2651,7 +2774,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		}
 	}
 
-	async "add-limit"(event, target, { section }) {
+	async "add-limit"(event, target, { section }, onCreate) {
 		const isPrivate = createPrivate(event);
 		const def = {
 			id: foundry.utils.randomID(),
@@ -2665,8 +2788,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			statusIds: [],
 		};
 		if (section === "story" || section === "scene") {
+			if (onCreate) onCreate(def.id);
+			else this.#setEditingTag(def.id, section);
 			if (game.user.isGM) {
-				this.#setEditingTag(def.id, section);
 				if (section === "scene") {
 					const tags = [...(this.#sceneConfig.tags || [])];
 					tags.push(def);
@@ -2677,7 +2801,6 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 					await this.#setStoryConfig({ tags });
 				}
 			} else {
-				this.#setEditingTag(def.id, section);
 				this.#delegateCrud({
 					section,
 					operation: "add-limit",
@@ -2691,7 +2814,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			if (actor.type === "journey") return;
 			if (actor.type === "challenge") {
 				const limits = foundry.utils.deepClone(actor.system.limits || []);
-				this.#setEditingTag(def.id, ref);
+				if (onCreate) onCreate(def.id);
+				else this.#setEditingTag(def.id, ref);
 				limits.push({
 					id: def.id,
 					name: t("Litm.ui.name-limit"),
@@ -2720,7 +2844,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 							},
 						},
 					]);
-					if (effect) this.#setEditingTag(effect.id, ref);
+					if (effect) {
+						if (onCreate) onCreate(effect.id);
+						else this.#setEditingTag(effect.id, ref);
+					}
 				} catch {
 					/* no-op */
 				}
@@ -3070,7 +3197,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 						tagData = {
 							id: effect.id,
 							name: effect.name,
-							type: flags.type || "tag",
+							type: actorTagType(flags),
 							values: flags.values,
 							value: flags.value,
 							isScratched: flags.isScratched,
@@ -3131,6 +3258,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			});
 	};
 
+	#dropBefore(event, target) {
+		const rect = target.getBoundingClientRect();
+		return target.closest(".litm--ribbon-tags")
+			? event.clientX < rect.left + rect.width / 2
+			: event.clientY < rect.top + rect.height / 2;
+	}
+
 	#onDragOver = (event) => {
 		if (!game.user.isGM) return;
 		event.preventDefault();
@@ -3189,9 +3323,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const sectionBody = event.target.closest(".litm--tm-section-body");
 
 		if (target) {
-			const rect = target.getBoundingClientRect();
-			const midY = rect.top + rect.height / 2;
-			if (event.clientY < midY) {
+			if (this.#dropBefore(event, target)) {
 				target.classList.add("litm--tm-drag-over-before");
 			} else {
 				target.classList.add("litm--tm-drag-over-after");
@@ -3304,6 +3436,26 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const section = event.target.closest("[data-section]");
 		const sectionName = section?.dataset.section || "story";
 
+		const ribbonActor = event.target.closest(
+			".litm--ribbon-card[data-actor-card], .litm--ribbon-portrait",
+		);
+		const ribbonTags = event.target.closest(
+			".litm--ribbon-tags, .litm--ribbon-card, .litm--tag-ribbon",
+		);
+		if (ribbonTags && !["tag", "status", "might", "limit"].includes(data.type))
+			return;
+		if (internalData && ribbonTags) {
+			const targetRow = event.target.closest("[data-tag-id]");
+			if (
+				targetRow?.dataset.tagId === internalData.tagId &&
+				targetRow.dataset.ref === internalData.ref
+			)
+				return;
+			if (ribbonActor && !targetRow) internalData = null;
+			else if (internalData.ref !== (targetRow?.dataset.ref ?? sectionName))
+				return;
+		}
+
 		// Actor drops: always go to story tag actors
 		if (data.type === "Actor") {
 			const ref = data.uuid || data.id;
@@ -3343,7 +3495,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		if (!tagTypes.includes(data.type)) return;
 
 		// If dropped on an actor block, add to that actor
-		const actorBlock = event.target.closest("[data-ref]");
+		const actorBlock =
+			ribbonActor ?? (ribbonTags ? null : event.target.closest("[data-ref]"));
 		if (actorBlock && !actorBlock.dataset.section) {
 			const actorRef = actorBlock.dataset.ref;
 			if (actorRef) {
@@ -3400,17 +3553,29 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const { tagId: sourceId, ref: sourceRef } = internalData;
 
 		// Determine drop target — check limit wrapper first (including nested tagItems)
-		const limitWrapper = event.target.closest(".litm--tm-limit-wrapper");
+		const limitWrapper = event.target.closest(
+			".litm--tm-limit-wrapper, .litm--ribbon-card[data-limit-id]",
+		);
 		const targetTagEl = event.target.closest("[data-tag-id]");
 
 		// Is the source currently inside a limit?
 		const sourceInLimit = this.#findSourceLimit(sourceRef, sourceId);
 
-		// ── Drop on limit wrapper (the <div> itself, not a child tag) ──
+		if (
+			targetTagEl?.dataset.tagId === sourceId &&
+			targetTagEl.dataset.ref === sourceRef
+		)
+			return;
 		if (
 			limitWrapper &&
-			(!targetTagEl || !targetTagEl.closest(".litm--tm-limit-wrapper"))
-		) {
+			!targetTagEl &&
+			sourceInLimit?.id === limitWrapper.dataset.limitId &&
+			sourceRef === limitWrapper.dataset.ref
+		)
+			return;
+
+		// ── Drop on limit wrapper (the <div> itself, not a child tag) ──
+		if (limitWrapper && !targetTagEl) {
 			const limitId = limitWrapper.dataset.limitId;
 			const limitRef = limitWrapper.dataset.ref;
 			if (limitId && limitRef && sourceId !== limitId) {
@@ -3434,14 +3599,16 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			}
 
 			// Check if both source and target are inside the SAME limit wrapper
-			const sourceLimitEl = this.element
-				?.querySelector(`[data-tag-id="${sourceId}"]`)
-				?.closest(".litm--tm-limit-wrapper");
-			const targetLimitEl = targetTagEl.closest(".litm--tm-limit-wrapper");
-			if (sourceLimitEl && targetLimitEl && sourceLimitEl === targetLimitEl) {
+			const targetLimitEl = targetTagEl.closest("[data-limit-id]");
+			if (
+				targetLimitEl &&
+				sourceInLimit &&
+				sourceRef === targetRef &&
+				sourceInLimit.id === targetLimitEl.dataset.limitId
+			) {
 				// Both in same limit → reorder within that limit's statusIds
-				const limitId = sourceLimitEl.dataset.limitId;
-				const limitRef = sourceLimitEl.dataset.ref;
+				const limitId = targetLimitEl.dataset.limitId;
+				const limitRef = targetLimitEl.dataset.ref;
 				if (limitId && limitRef) {
 					const rect = targetTagEl.getBoundingClientRect();
 					const insertBefore = event.clientY < rect.top + rect.height / 2;
@@ -3457,7 +3624,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			}
 
 			// Target is inside a different limit → add to that limit
-			if (targetLimitEl && !sourceLimitEl) {
+			if (targetLimitEl) {
 				const limitId = targetLimitEl.dataset.limitId;
 				const limitRef = targetLimitEl.dataset.ref;
 				if (limitId && limitRef) {
@@ -3467,9 +3634,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			}
 
 			// Normal reorder (both in main tag list, or source from limit → main list)
-			await this.#removeStatusFromLimits(sourceRef, sourceId);
-			const rect = targetTagEl.getBoundingClientRect();
-			const insertBefore = event.clientY < rect.top + rect.height / 2;
+			if (!event.target.closest(".litm--ribbon-tags, .litm--tag-ribbon nav"))
+				await this.#removeStatusFromLimits(sourceRef, sourceId);
+			const insertBefore = this.#dropBefore(event, targetTagEl);
 			await this.#reorderTag(
 				sourceRef,
 				sourceId,
@@ -3482,7 +3649,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 
 		// ── Drop on section body (not on any tag) ──
 		if (sectionName === "story" || sectionName === "scene") {
-			await this.#removeStatusFromLimits(sourceRef, sourceId);
+			if (!event.target.closest(".litm--ribbon-tags, .litm--tag-ribbon nav"))
+				await this.#removeStatusFromLimits(sourceRef, sourceId);
 
 			const config =
 				sectionName === "story" ? this.#storyConfig : this.#sceneConfig;
@@ -3546,11 +3714,12 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const actor = this.#resolveActor(ref);
 		if (!actor) return null;
 		if (actor.type === "challenge") {
-			return (
-				(actor.system.limits || []).find((l) =>
-					(l.statusIds || []).includes(statusId),
-				) || null
+			const index = (actor.system.limits || []).findIndex((l) =>
+				l.statusIds?.includes(statusId),
 			);
+			if (index < 0) return null;
+			const limit = actor.system.limits[index];
+			return { id: limit.id || `_limit_${index}` };
 		}
 		// Non-challenge: limits are ActiveEffects
 		const limitEffect = (actor.effects || []).find(
@@ -3954,7 +4123,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		}
 		if (ref?.startsWith("story-theme-")) {
 			const item = game.items?.get(ref.slice("story-theme-".length));
-			if (!item) return null;
+			if (!canReadStoryTheme(item, game.user)) return null;
 			return (
 				item.system.allTags.find((tag) => tag.id === tagId)?.toObject() ?? null
 			);
@@ -3973,7 +4142,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		return {
 			id: effect.id,
 			name: effect.name,
-			type: flags.type || "tag",
+			type: actorTagType(flags),
 			values: flags.values,
 			value: flags.value,
 			isScratched: flags.isScratched,
@@ -4070,7 +4239,18 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	}
 
 	"open-camp"() {
-		if (!game.user.isGM) return;
+		if (!game.user.isGM) {
+			const fellowships = new Set([
+				this.#getSelectedFellowship(),
+				getActorFellowshipId(game.user.character),
+			]);
+			for (const id of fellowships) {
+				if (id && game.litm.CampDialog.open(id)) return;
+			}
+			return ui.notifications.info("Litm.ui.no-active-camp", {
+				localize: true,
+			});
+		}
 		const id = this.#getSelectedFellowship();
 		if (id) game.litm?.CampDialog?.launch?.(id);
 	}

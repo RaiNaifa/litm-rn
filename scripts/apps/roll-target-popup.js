@@ -20,6 +20,7 @@ export class RollTargetPopup {
 	static #popup = null;
 	static #resolve = null;
 	static #state = "positive";
+	static #listeners = null;
 
 	/**
 	 * Show the popup near the event target.
@@ -130,11 +131,19 @@ export class RollTargetPopup {
 			btn.className = `litm--roll-target-actor${isSelected ? " selected" : ""}`;
 			btn.dataset.actorId = actor.id;
 			btn.dataset.tooltip = actor.name;
-			const img = doc.createElement("img");
-			img.src = actor.img;
-			img.alt = actor.name;
-			img.loading = "eager";
-			btn.appendChild(img);
+			const video = foundry.helpers.media.VideoHelper.hasVideoExtension(
+				actor.img,
+			);
+			const portrait = doc.createElement(video ? "video" : "img");
+			if (video) {
+				portrait.muted = true;
+				portrait.loop = true;
+				portrait.autoplay = true;
+				portrait.playsInline = true;
+			} else portrait.alt = actor.name;
+			portrait.src = actor.img;
+			btn.setAttribute("aria-label", actor.name);
+			btn.appendChild(portrait);
 			btn.addEventListener("click", () => {
 				if (this.#resolve) {
 					if (isSelected) {
@@ -158,34 +167,34 @@ export class RollTargetPopup {
 		}
 		popup.appendChild(portraits);
 
-		// Close on click outside
-		const closeHandler = (e) => {
-			if (!popup.contains(e.target)) {
-				this.hide();
-				doc.removeEventListener("mousedown", closeHandler);
-				popup.removeEventListener("blur", blurHandler);
-			}
-		};
-		// Close on focus loss — listen on popup's own blur event instead of
-		// document focusin, to avoid closing when focus moves to a sibling
-		// element (e.g. tag name with contenteditable) during the same click.
-		const blurHandler = () => {
-			// Use rAF so document.activeElement has settled after the focus change
-			win.requestAnimationFrame(() => {
-				if (!popup.contains(doc.activeElement)) {
-					this.hide();
-					doc.removeEventListener("mousedown", closeHandler);
-					popup.removeEventListener("blur", blurHandler);
-				}
-			});
-		};
+		doc.body.appendChild(popup);
+		if (event.target?.closest?.(":popover-open")) {
+			popup.popover = "manual";
+			popup.showPopover();
+		}
+		const listeners = new AbortController();
+		this.#listeners = listeners;
 		win.requestAnimationFrame(() => {
-			doc.addEventListener("mousedown", closeHandler);
-			popup.addEventListener("blur", blurHandler);
+			if (listeners.signal.aborted) return;
+			doc.addEventListener(
+				"mousedown",
+				(e) => {
+					if (!popup.contains(e.target)) this.hide();
+				},
+				{ signal: listeners.signal },
+			);
+			popup.addEventListener(
+				"blur",
+				() => {
+					win.requestAnimationFrame(() => {
+						if (!listeners.signal.aborted && !popup.contains(doc.activeElement))
+							this.hide();
+					});
+				},
+				{ signal: listeners.signal },
+			);
 			popup.focus();
 		});
-
-		doc.body.appendChild(popup);
 
 		// Position near event
 		const rect = event.target?.getBoundingClientRect?.();
@@ -237,6 +246,8 @@ export class RollTargetPopup {
 
 	/** Close the popup without selecting */
 	static hide() {
+		this.#listeners?.abort();
+		this.#listeners = null;
 		if (this.#popup) {
 			this.#popup.remove();
 			this.#popup = null;

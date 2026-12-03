@@ -464,6 +464,11 @@ li.litm--special {
 	}
 }
 
+.litm--roll-target-popup[popover] {
+	inset: auto;
+	margin: 0;
+}
+
 .litm--roll-target-popup:focus {
 	outline: none;
 }
@@ -560,7 +565,7 @@ li.litm--special {
 		rgb(219 145 39 / 60%);
 }
 
-.litm--roll-target-actor img {
+.litm--roll-target-actor :is(img, video) {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;

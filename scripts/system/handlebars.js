@@ -4,6 +4,19 @@ export class HandlebarsHelpers {
 	static register() {
 		info("Registering Handlebars Helpers...");
 
+		Handlebars.registerHelper("litmPortrait", (src, { hash }) => {
+			const video = foundry.helpers.media.VideoHelper.hasVideoExtension(src);
+
+			const attrs = Object.entries({ src, ...hash })
+				.map(([key, value]) => `${key}="${Handlebars.escapeExpression(value)}"`)
+				.join(" ");
+			return new Handlebars.SafeString(
+				video
+					? `<video ${attrs} muted loop autoplay playsinline draggable="false"></video>`
+					: `<img ${attrs} alt="" draggable="false">`,
+			);
+		});
+
 		Handlebars.registerHelper("add", (...args) => {
 			args.pop();
 			return args.reduce((acc, val) => acc + val, 0);
