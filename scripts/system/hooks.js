@@ -62,6 +62,7 @@ export class LitmHooks {
 		LitmHooks.#reorderDialogTypes();
 		LitmHooks.#refreshRollOnEffectUpdate();
 		LitmHooks.#normalizeThemeProgress();
+		LitmHooks.#clearDeletedFellowship();
 		LitmHooks.#syncRoteNames();
 		LitmHooks.#openRoteFromRollMessage();
 	}
@@ -92,6 +93,21 @@ export class LitmHooks {
 					ui.notifications.warn(t("Litm.rote.roll-no-item-access"));
 				});
 			});
+		});
+	}
+
+	static #clearDeletedFellowship() {
+		Hooks.on("deleteItem", (item) => {
+			if (
+				item.type !== "fellowship" ||
+				item.parent ||
+				item.pack ||
+				game.users.activeGM?.id !== game.user.id
+			) return;
+			const updates = game.actors
+				.filter((actor) => actor.type === "character" && actor.system.fellowshipId === item.id)
+				.map((actor) => ({ _id: actor.id, "system.fellowshipId": null }));
+			if (updates.length) Actor.updateDocuments(updates).catch(console.error);
 		});
 	}
 

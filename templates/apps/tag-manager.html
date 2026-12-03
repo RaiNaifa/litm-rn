@@ -408,6 +408,8 @@
       {{/unless}}
       {{else}}
       {{#if @root.isGM}}
+      <p class="litm--tm-empty">{{localize (ifThen allFellowshipOptions.length "Litm.ui.fellowship-section-hint" "Litm.ui.create-fellowship-help")}}</p>
+      {{#if allFellowshipOptions.length}}
       <div class="litm--tm-fellowship-select-row">
         <select data-action="select-fellowship">
           <option value="">{{localize "Litm.ui.select-fellowship"}}</option>
@@ -416,6 +418,7 @@
           {{/each}}
         </select>
       </div>
+      {{/if}}
       {{else}}
       <p class="litm--tm-empty">{{localize "Litm.ui.no-fellowship-selected"}}</p>
       {{/if}}

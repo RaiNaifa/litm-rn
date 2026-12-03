@@ -2,7 +2,7 @@ import { FellowshipAdvancementApp } from "../../apps/fellowship-advancement.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { ThemeAdvancement } from "../../system/theme-advancement.js";
 import { ThemeSources } from "../../system/theme-sources.js";
-import { getOwningDocument, localize as t } from "../../utils.js";
+import { getActorFellowshipId, getOwningDocument, localize as t } from "../../utils.js";
 import { ThemebookSheet } from "../themebook/themebook-sheet.js";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -689,7 +689,7 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 
 		const available =
 			game.actors?.filter(
-				(a) => a.type === "character" && !a.system?.fellowshipId,
+				(a) => a.type === "character" && !getActorFellowshipId(a),
 			) ?? [];
 
 		const picked = await new Promise((resolve) => {
@@ -774,10 +774,7 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 						return;
 					}
 
-					if (
-						actor.system?.fellowshipId ||
-						this.#isActorInAnyFellowship(actor.id)
-					) {
+					if (getActorFellowshipId(actor)) {
 						ui.notifications.warn(t("Litm.ui.actor-already-in-fellowship"));
 						return;
 					}
@@ -792,6 +789,10 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 
 		const actor = game.actors?.get(picked);
 		if (!actor) return;
+		if (getActorFellowshipId(actor)) {
+			ui.notifications.warn(t("Litm.ui.actor-already-in-fellowship"));
+			return;
+		}
 
 		const members = foundry.utils.deepClone(this.system.members ?? []);
 		members.push({ actorId: actor.id, name: actor.name });
@@ -804,16 +805,6 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 			await actor.update({ "system.fellowshipId": this.item.id });
 		}
 		this.render();
-	}
-
-	#isActorInAnyFellowship(actorId) {
-		return (
-			game.items?.some(
-				(i) =>
-					i.type === "fellowship" &&
-					i.system.members?.some((m) => m.actorId === actorId),
-			) ?? false
-		);
 	}
 
 	async #removeFellowshipMember(actorId) {

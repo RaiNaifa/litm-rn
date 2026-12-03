@@ -631,10 +631,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 
 		const fellowshipItems = game.items.filter((i) => i.type === "fellowship");
 		const selectedFellowshipId = this.#getSelectedFellowship();
-		const hasSelection = !!selectedFellowshipId;
-		const selectedFellowshipItem = hasSelection
-			? game.items.get(selectedFellowshipId)
-			: null;
+		const selectedFellowshipItem = fellowshipItems.find(
+			(item) => item.id === selectedFellowshipId,
+		);
+		const hasSelection = !!selectedFellowshipItem;
 
 		const allFellowshipOptions = fellowshipItems.map((f) => ({
 			id: f.id,

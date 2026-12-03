@@ -327,7 +327,8 @@ export function getFellowshipMembers(fellowshipId) {
 	if (!fellowshipId) return [];
 
 	const item = game.items?.get(fellowshipId);
-	if (item?.type === "fellowship" && item.system.members?.length) {
+	if (item?.type !== "fellowship") return [];
+	if (item.system.members?.length) {
 		return item.system.members;
 	}
 
@@ -361,7 +362,10 @@ export function getFellowshipActors(fellowshipId) {
  */
 export function getActorFellowshipId(actor) {
 	if (!actor) return null;
-	if (actor.type === "character" && actor.system?.fellowshipId) {
+	if (
+		actor.type === "character" &&
+		game.items?.get(actor.system?.fellowshipId)?.type === "fellowship"
+	) {
 		return actor.system.fellowshipId;
 	}
 	return (

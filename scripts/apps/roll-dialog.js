@@ -102,35 +102,21 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			game.litm.gmRollDialog = null;
 			return;
 		}
-		let selectedFellowshipId = fellowshipId;
-		if (!selectedFellowshipId) {
-			try {
-				selectedFellowshipId = game.settings.get(
-					"litm-rn",
-					"selectedFellowship",
-				);
-			} catch (_) {}
-		}
-		if (!selectedFellowshipId) {
-			// Fallback: find the first character with any fellowship
-			const first = game.actors?.find(
-				(a) => a.type === "character" && a.system?.fellowshipId,
+		const selectedId =
+			fellowshipId || game.settings.get("litm-rn", "selectedFellowship");
+		if (game.items.get(selectedId)?.type !== "fellowship") {
+			const exists = game.items.some((item) => item.type === "fellowship");
+			ui.notifications.warn(
+				exists ? "Litm.ui.select-fellowship-help" : "Litm.ui.create-fellowship-help",
+				{ localize: true },
 			);
-			if (first) selectedFellowshipId = first.system.fellowshipId;
-		}
-		if (!selectedFellowshipId) {
-			ui.notifications.warn("Litm.ui.choose-fellowship-hint", {
-				localize: true,
-			});
 			return;
 		}
-		const member = game.actors?.find(
-			(a) =>
-				a.type === "character" &&
-				a.system?.fellowshipId === selectedFellowshipId,
+		const member = getFellowshipActors(selectedId).find(
+			(actor) => actor.type === "character",
 		);
 		if (!member) {
-			ui.notifications.warn("Litm.ui.warn-no-character", { localize: true });
+			ui.notifications.warn("Litm.ui.add-heroes-for-rolls", { localize: true });
 			return;
 		}
 		this.openForGm(member.id);
