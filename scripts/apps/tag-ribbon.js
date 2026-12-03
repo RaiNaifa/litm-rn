@@ -260,7 +260,9 @@ function createRibbon(host, manager) {
 		if (!next) return closeCard();
 		if (currentKey !== pinnedKey) next.querySelector(".litm--tm-btn-row")?.remove();
 		else {
-			next.querySelector("small").textContent = game.i18n.localize("Litm.ui.ribbon-card-unpin-hint");
+			next.querySelector("small").textContent = game.i18n.localize(
+				next.hasAttribute("data-limit-id") ? "Litm.ui.ribbon-limit-unpin-hint" : "Litm.ui.ribbon-card-unpin-hint",
+			);
 			const close = document.createElement("button");
 			close.type = "button";
 			close.innerHTML = '<i class="fas fa-xmark" aria-hidden="true"></i>';
@@ -348,7 +350,7 @@ function createRibbon(host, manager) {
 		"contextmenu",
 		(event) => {
 			const anchor = event.target.closest("[data-ribbon-key]");
-			if (!anchor || event.shiftKey) return;
+			if (!anchor || event.shiftKey || anchor.dataset.tagType === "limit") return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			showCard(anchor, true);
@@ -370,7 +372,7 @@ function createRibbon(host, manager) {
 			return manager["open-story-theme"](event, anchor, anchor.dataset);
 		if (anchor?.matches(".litm--ribbon-portrait"))
 			return manager["open-sheet"](event, anchor, anchor.dataset);
-		if (anchor) return showCard(anchor, false);
+		if (anchor) return showCard(anchor, anchor.dataset.tagType === "limit");
 		if (event.target.closest(".litm--ribbon-fellowship"))
 			return manager["open-fellowship"]();
 		onSelect(event);
@@ -557,7 +559,9 @@ function createRibbon(host, manager) {
 				el.removeAttribute("data-tooltip");
 			}
 			const hint = document.createElement("small");
-			hint.textContent = game.i18n.localize("Litm.ui.ribbon-card-hint");
+			hint.textContent = game.i18n.localize(
+				card.hasAttribute("data-limit-id") ? "Litm.ui.ribbon-limit-hint" : "Litm.ui.ribbon-card-hint",
+			);
 			card.prepend(hint);
 			cards.set(key, card);
 			template.remove();

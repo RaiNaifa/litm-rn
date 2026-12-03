@@ -933,6 +933,8 @@
 			"group-burn-warning": "Только один тег может быть сожжён в бросок.",
 			"ribbon-card-unpin-hint": "ЛКМ — открыть, ПКМ — открепить",
 			"ribbon-card-hint": "ЛКМ — открыть, ПКМ — закрепить",
+			"ribbon-limit-hint": "ЛКМ — закрепить",
+			"ribbon-limit-unpin-hint": "ЛКМ — открепить",
 			"ribbon-tools": "Управление",
 			"ribbon-clear-scene-tags": "Очистить теги сцены",
 			"ribbon-clear-story-tags": "Очистить теги истории",

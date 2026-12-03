@@ -882,6 +882,8 @@
 			"group-burn-warning": "Only one tag can be burned in a roll.",
 			"ribbon-card-unpin-hint": "Click to open, Right-click to unpin",
 			"ribbon-card-hint": "Click to open, Right-click to pin",
+			"ribbon-limit-hint": "Click to pin",
+			"ribbon-limit-unpin-hint": "Click to unpin",
 			"ribbon-tools": "Tools",
 			"ribbon-clear-scene-tags": "Clear scene tags",
 			"ribbon-clear-story-tags": "Clear story tags",
