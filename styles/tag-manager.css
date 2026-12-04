@@ -1792,6 +1792,25 @@ body.theme-dark .application.litm--story-profile-settings {
 	object-position: center top;
 }
 
+#ui-top .litm--ribbon-theme:not([hidden]) {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	width: auto;
+	max-width: 100%;
+	padding-inline-end: 5px;
+}
+.litm--ribbon-theme > :is(img, video) {
+	width: auto;
+	aspect-ratio: 1;
+	flex: none;
+}
+.litm--ribbon-theme > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 #ui-top .litm--ribbon-tools {
 	justify-content: center;
 	display: flex;
