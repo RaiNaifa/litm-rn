@@ -46,7 +46,7 @@ export class LitmHooks {
 		LitmHooks.#preventJourneyLimits();
 		LitmHooks.#prepareThemeOnCreate();
 		LitmHooks.#listenToTagDragTransfer();
-		LitmHooks.#addTagDropToSelectedTokens();
+		LitmHooks.#addTagDropToTokens();
 		LitmHooks.#customizeDiceSoNice();
 		LitmHooks.#addTagManagerToTokenHUD();
 		LitmHooks.#popOutCompatiblity();
@@ -1092,20 +1092,23 @@ export class LitmHooks {
 		return null;
 	}
 
-	static #addTagDropToSelectedTokens() {
-		Hooks.on("dropCanvasData", async (_canvas, data, event) => {
+	static #addTagDropToTokens() {
+		Hooks.on("dropCanvasData", async (canvas, data, event) => {
 			const parsed = LitmHooks.#parseTokenEffectData(data);
 			if (!parsed) return;
 
-			const selectedTokens = [...(canvas.tokens?.controlled ?? [])];
 			const x = Number(data?.x);
 			const y = Number(data?.y);
 			if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-			if (!selectedTokens.some((token) => token.bounds?.contains(x, y))) return;
+			const droppedToken = canvas.tokens?.placeables.findLast(
+				(token) => token.visible && token.bounds?.contains(x, y),
+			);
+			if (!droppedToken) return;
+			const targetTokens = droppedToken.controlled ? canvas.tokens.controlled : [droppedToken];
 
 			const actors = [
 				...new Map(
-					selectedTokens
+					targetTokens
 						.map((token) => token.actor)
 						.filter((actor) => actor?.isOwner)
 						.map((actor) => [actor.uuid, actor]),
