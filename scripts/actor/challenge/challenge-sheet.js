@@ -1,3 +1,4 @@
+import { openCharacterHud } from "../../apps/character-hud.js";
 import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { normalizeSpecialText } from "../../data/specials.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
@@ -52,6 +53,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		},
 		form: { submitOnChange: true },
 		actions: {
+			openCharacterHud() { return openCharacterHud(this.actor); },
 			editImage: ChallengeSheet.#onEditImage,
 			challengeLayoutCompact: ChallengeSheet.#onLayoutCompact,
 			challengeLayoutWide: ChallengeSheet.#onLayoutWide,
@@ -131,6 +133,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 	_getHeaderControls() {
 		return [
 			...super._getHeaderControls(),
+			{ action: "openCharacterHud", icon: "fas fa-id-card", label: "Litm.hud.challenge-title", ownership: "OWNER" },
 			{
 				action: "challengeLayoutCompact",
 				icon: "fa-solid fa-mobile-screen",

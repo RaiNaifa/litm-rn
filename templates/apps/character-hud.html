@@ -1,5 +1,5 @@
 {{#*inline "hudEffect"}}
-	<div class="litm--tm-tag-item litm--tm-tag-{{type}}{{#if isPrivate}} litm--tm-private{{/if}}{{#if isCrispy}} litm--tm-crispy{{/if}}" draggable="{{@root.actor.isOwner}}" data-context-tag data-ref="{{@root.actor.uuid}}" data-tag-type="{{type}}" data-tag-id="{{id}}" data-effect="{{id}}" data-id="{{id}}" {{#with (lookup @root.effectSelections id)}}{{#if active}}data-selected{{/if}} {{#if burned}}data-burned{{/if}}{{/with}}>
+	<div class="litm--tm-tag-item litm--tm-tag-{{type}}{{#if (eq type "might")}} litm--tm-might-val-{{ifThen (eq value 0) 'origin' (ifThen (eq value 6) 'greatness' 'adventure')}}{{/if}}{{#if isPrivate}} litm--tm-private{{/if}}{{#if isCrispy}} litm--tm-crispy{{/if}}" draggable="{{@root.actor.isOwner}}" data-context-tag data-ref="{{@root.actor.uuid}}" data-tag-type="{{type}}" data-tag-id="{{id}}" data-effect="{{id}}" data-id="{{id}}" {{#with (lookup @root.effectSelections id)}}{{#if active}}data-selected{{/if}} {{#if burned}}data-burned{{/if}}{{/with}}>
 		<div class="litm--tm-tag-visual"><div class="litm--tm-tag-inner">
 			<div role="button" tabindex="0" class="litm--tm-tag-name" data-ref="{{@root.actor.uuid}}" data-tag-type="{{type}}" data-roll data-id="{{id}}" {{#unless (eq type "limit")}}data-tooltip="{{name}}"{{/unless}}><span class="litm--tm-tag-text">{{name}}</span></div>
 			<div class="litm--tm-tag-indicators">
@@ -7,6 +7,7 @@
 				{{#if isPrivate}}<i class="litm--tm-tag-icon fas fa-mask"></i>{{/if}}
 				{{#if isCrispy}}<i class="litm--tm-tag-icon fas fa-hourglass-half"></i>{{/if}}
 				{{#if (eq type "limit")}}<span class="litm--tm-limit-indicator">{{#if value}}<span class="litm--tm-limit-current">{{currentValue}}</span><span class="litm--tm-limit-sep">/</span><span class="litm--tm-limit-max">{{value}}</span>{{else}}<span class="litm--tm-limit-immune">~</span>{{/if}}</span>{{/if}}
+				{{#if (eq type "might")}}<span class="litm--tm-might-indicator litm--tm-might-{{ifThen (eq value 0) 'origin' (ifThen (eq value 6) 'greatness' 'adventure')}}"></span>{{/if}}
 				{{#if values}}<div class="litm--tm-status-values">{{#each values}}<span class="litm--tm-status-dot{{#if this}} litm--tm-filled{{/if}}"></span>{{/each}}</div>{{/if}}
 			</div>
 		</div></div>
@@ -28,10 +29,10 @@
 {{/inline}}
 <section class="hud-body" data-panel="{{section}}">
 {{#if actor}}
-<div class="hud-base"><nav class="hud-tabs">{{#each buttons}}<button type="button" data-section="{{id}}" aria-pressed="{{active}}">{{localize label}}</button>{{/each}}</nav><div class="hud-medallion" data-hud-grip data-tooltip-text="{{actor.name}}" aria-label="{{actor.name}}">{{litmPortrait actor.img class="litm--tm-actor-img"}}</div>
+<div class="hud-base"><nav class="hud-tabs{{#if challenge}} hud-challenge-tabs{{/if}}">{{#each buttons}}<button type="button" data-section="{{id}}" aria-pressed="{{active}}">{{localize label}}</button>{{/each}}</nav><div class="hud-medallion" data-hud-grip data-tooltip-text="{{actor.name}}" aria-label="{{actor.name}}">{{litmPortrait actor.img class="litm--tm-actor-img"}}</div>
 </div>
 <div class="hud-extension"><div class="hud-bookmarks litm--tm-btn-row">{{#if (eq section "tags")}}<button type="button" data-create="tag" data-tooltip="{{localize 'Litm.ui.add-tag'}}" aria-label="{{localize 'Litm.ui.add-tag'}}"><span class="litm--tm-add-icon litm--tm-add-icon-tag"></span></button>
-<button type="button" data-create="status" data-tooltip="{{localize 'Litm.ui.add-status'}}" aria-label="{{localize 'Litm.ui.add-status'}}"><span class="litm--tm-add-icon litm--tm-add-icon-status"></span></button><button type="button" data-create="limit" data-tooltip="{{localize 'Litm.ui.add-limit'}}" aria-label="{{localize 'Litm.ui.add-limit'}}"><span class="litm--tm-add-icon litm--tm-add-icon-limit"></span></button>{{/if}}{{#if (eq section "backpack")}}
+<button type="button" data-create="status" data-tooltip="{{localize 'Litm.ui.add-status'}}" aria-label="{{localize 'Litm.ui.add-status'}}"><span class="litm--tm-add-icon litm--tm-add-icon-status"></span></button><button type="button" data-create="limit" data-tooltip="{{localize 'Litm.ui.add-limit'}}" aria-label="{{localize 'Litm.ui.add-limit'}}"><span class="litm--tm-add-icon litm--tm-add-icon-limit"></span></button>{{#if challenge}}<button type="button" data-create="might" aria-label="{{localize 'Litm.ui.add-might'}}" data-tooltip="{{localize 'Litm.ui.add-might'}}"><span class="litm--tm-add-icon litm--tm-add-icon-might"></span></button>{{/if}}{{/if}}{{#if (eq section "backpack")}}
 <button type="button" data-add-backpack-tag data-tooltip="{{localize 'Litm.ui.add-tag'}}" aria-label="{{localize 'Litm.ui.add-tag'}}"><span class="litm--tm-add-icon litm--tm-add-icon-tag"></span></button>
 <button type="button" data-backpack-view="bag" aria-pressed="{{#if backpackArchive}}false{{else}}true{{/if}}">{{localize "Litm.other.backpack"}}</button>
 <button type="button" data-backpack-view="archive" aria-pressed="{{backpackArchive}}">{{localize "Litm.other.archive"}}</button>
@@ -54,6 +55,25 @@
 {{/each}}
 </div>
 {{else}}
+{{#each threats}}
+<details class="hud-text-section"><summary>{{name}}</summary>
+	<div class="hud-text-description">{{description}}</div>
+	{{#each consequences}}<div class="hud-consequence"><img src="systems/litm-rn/assets/media/icons/litm_fail_icn.svg" alt=""><div>{{{this}}}</div></div>{{/each}}
+</details>
+{{/each}}
+{{#if (eq section "details")}}
+<header class="hud-challenge-heading">
+	<div>{{actor.name}} <span class="hud-challenge-rating" role="img" aria-label="{{localize 'Litm.other.rating'}} {{actor.system.rating}}">{{#progress-buttons actor.system.rating actor.system.rating}}<i aria-hidden="true"></i>{{/progress-buttons}}</span></div>
+	{{#if category}}<p>{{category}}</p>{{/if}}
+</header>
+{{/if}}
+{{#each secrets}}
+<div class="hud-special">
+	<button type="button" class="hud-secret-torch" data-toggle-secret="{{id}}" aria-pressed="{{isRevealed}}" data-tooltip="{{localize (ifThen isRevealed 'Litm.ui.hide-secret' 'Litm.ui.reveal-secret')}}" aria-label="{{localize (ifThen isRevealed 'Litm.ui.hide-secret' 'Litm.ui.reveal-secret')}}"><img src="systems/litm-rn/assets/media/icons/torch.svg" alt=""></button>
+	<details data-secret="{{id}}" {{#if open}}open{{/if}}><summary>{{name}}</summary>{{#if isRevealed}}{{{description}}}{{else}}<span class="hud-secret-redacted"></span>{{/if}}</details>
+</div>
+{{/each}}
+{{#if challengeDescription}}<details class="hud-text-section"><summary>{{localize "Litm.other.description"}}</summary><div class="hud-text-description">{{{challengeDescription}}}</div></details>{{/if}}
 {{#each groups}}<section class="hud-group{{#if (and (eq @root.section 'hero') tags.length)}} hud-relationship{{/if}}">
 {{#if theme}}
 {{#if (or theme.motivation theme.enrichedNote)}}<details class="hud-theme-note"><summary><img src="{{theme.mightIcon}}" alt="">{{name}}</summary><div class="hud-description">

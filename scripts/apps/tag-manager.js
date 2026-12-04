@@ -839,7 +839,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	/** Return the visible actor rows, including statuses grouped under each limit. */
 	getHudTags(actor) {
 		return this.#buildActorTags(actor).filter(tag =>
-			["tag", "status", "limit"].includes(tag.type) && this.#isVisible(tag, actor.isOwner)
+			(["tag", "status", "limit"].includes(tag.type) || (actor.type === "challenge" && tag.type === "might")) && this.#isVisible(tag, actor.isOwner)
 		);
 	}
 

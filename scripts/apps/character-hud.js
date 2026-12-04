@@ -6,6 +6,9 @@ import { bindRoteCards, getActorRotes } from "../item/rote/rote-launcher.js";
 const { ApplicationV2, HandlebarsApplicationMixin } =
 	foundry.applications.api;
 const sections = ["tags", "themes", "backpack", "hero", "notes", "rotes"];
+const challengeSections = ["tags", "threats", "specials", "details"];
+const challengeLabels = { threats: "Litm.hud.threats", specials: "Litm.other.specials" };
+const supportsHud = (actor) => actor?.isOwner && ["character", "challenge"].includes(actor.type);
 const windows = new Map();
 const sharedHudId = "litm-token-hud";
 const sharedSectionByActorType = new Map();
@@ -27,7 +30,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 	backpackArchive = false;
 
 	get title() {
-		return game.i18n.localize(key("title"));
+		return game.i18n.localize(key(this.actor?.type === "challenge" ? "challenge-title" : "title"));
 	}
 
 	get storageKey() {
@@ -39,10 +42,11 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (!actor?.isOwner) return {};
 		const system = actor.system;
 		const section = this.section;
-		const themes = system.themes.filter((theme) => !theme.isEmpty);
+		const challenge = actor.type === "challenge";
 		const groups = [];
 		const add = (name, tags = [], specials = [], theme = null) =>
 			groups.push({ name, tags, specials, theme });
+		if (section === "specials") add("", [], system.specials);
 		if (section === "backpack" && !this.backpackArchive)
 			add("", system.backpackTags);
 		if (section === "hero") {
@@ -52,7 +56,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 				add("", [], system.quintessences);
 		}
 		if (section === "themes") {
-			for (const theme of themes) {
+			for (const theme of system.themes.filter((theme) => !theme.isEmpty)) {
 				const power = [theme.themeTag, ...theme.powerTags]
 					.filter(Boolean)
 					.map((tag) => ({ ...tag, type: "powerTag" }));
@@ -114,9 +118,24 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			backpackArchive: this.backpackArchive,
 			archiveTags: system.backpackArchive,
 
-			buttons: sections.map((id) => ({
+			challenge,
+			threats: section === "threats" && await Promise.all(actor.itemTypes.threat.map(async (item) => ({
+				name: item.name,
+				description: item.system.threat,
+				consequences: await Promise.all(item.system.consequences.map((text) =>
+					foundry.applications.ux.TextEditor.implementation.enrichHTML(text, { relativeTo: actor, secrets: actor.isOwner }),
+				)),
+			}))),
+			category: section === "details" && system.category?.trim(),
+			challengeDescription: section === "details" && await foundry.applications.ux.TextEditor.implementation.enrichHTML(system.note || "", { relativeTo: actor, secrets: actor.isOwner }),
+			secrets: section === "details" && await Promise.all(system.secrets.map(async (secret) => ({
+				...secret,
+				open: this.openSecrets?.has(secret.id),
+				description: secret.isRevealed && await enrich(secret.description),
+			}))),
+			buttons: (challenge ? challengeSections : sections).map((id) => ({
 				id,
-				label: key(id),
+				label: challengeLabels[id] ?? key(id),
 				active: section === id,
 			})),
 			note: section === "notes" && (await enrich(system.note)),
@@ -189,6 +208,20 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			if (this.id === sharedHudId)
 				sharedSectionByActorType.set(actor.type, this.section);
 			this.render();
+		});
+		bind("details[data-secret]", "toggle", (event) => {
+			if (!event.currentTarget.isConnected || this.actor !== actor) return;
+			const details = event.currentTarget;
+			this.openSecrets ??= new Set();
+			if (details.open) this.openSecrets.add(details.dataset.secret);
+			else this.openSecrets.delete(details.dataset.secret);
+		});
+		bind("[data-toggle-secret]", "click", async (event) => {
+			const secrets = cloneCollection(actor.system.secrets);
+			const secret = secrets.find((entry) => entry.id === event.currentTarget.dataset.toggleSecret);
+			if (!secret) return;
+			secret.isRevealed = !secret.isRevealed;
+			await actor.update({ "system.secrets": secrets });
 		});
 		bind("[data-backpack-view]", "click", (e) => {
 			this.backpackArchive = e.currentTarget.dataset.backpackView === "archive";
@@ -419,7 +452,7 @@ export function togglePersonalHud(actor) {
 
 /** Open or refocus an actor-bound HUD or one of its content windows. */
 export function openCharacterHud(actor, shared = false) {
-	if (actor?.type !== "character" || !actor.isOwner) return;
+	if (!supportsHud(actor)) return;
 	const personalId = personalHudId(actor);
 	if (shared && windows.has(personalId)) {
 		hideSharedHud();
@@ -431,6 +464,7 @@ export function openCharacterHud(actor, shared = false) {
 	const app = windows.get(id) ?? new CharacterHud({ id });
 
 	if (shared) app.section = sharedSectionByActorType.get(actor.type) ?? "tags";
+	if (app.actor !== actor) app.openSecrets = null;
 	if (app.actor !== actor || app.selectionHidden) {
 		app.backpackArchive = false;
 	}
@@ -456,7 +490,7 @@ function syncSelection(token) {
 		const selected = token?.controlled
 			? token
 			: canvas.tokens?.controlled.at(-1);
-		if (selected?.actor?.type === "character" && selected.actor.isOwner)
+		if (supportsHud(selected?.actor))
 			openCharacterHud(selected.actor, true);
 		else hideSharedHud();
 	});

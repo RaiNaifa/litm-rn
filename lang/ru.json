@@ -5,6 +5,9 @@
 	"greatness": "Величие",
 	"Litm": {
 		"hud": {
+			"details": "Подробности",
+			"challenge-title": "HUD Испытания",
+			"threats": "Угрозы",
 			"toggle-personal": "Открыть или закрыть HUD назначенного персонажа",
 			"tags": "Теги",
 			"hero": "Герой",

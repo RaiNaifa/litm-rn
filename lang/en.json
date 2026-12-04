@@ -5,6 +5,9 @@
 	"greatness": "Greatness",
 	"Litm": {
 		"hud": {
+			"details": "Details",
+			"challenge-title": "Challenge HUD",
+			"threats": "Threats",
 			"toggle-personal": "Toggle assigned character HUD",
 			"tags": "Tags",
 			"hero": "Hero",

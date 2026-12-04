@@ -18,6 +18,29 @@
 	& .window-content { overflow: visible; padding: 0; background: transparent; }
 	& .hud-body.hud-body { position: relative; overflow: visible; min-width: 0; background: transparent; padding: 0; color: var(--hud-ink); font-family: var(--litm-font-text); }
 	& .hud-base { box-sizing: border-box; width: 100%; border-radius: 7px; position: relative; overflow: clip; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 5px; }
+	& .hud-tabs.hud-challenge-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	& .hud-challenge-heading { text-align: center; overflow-wrap: anywhere; font: normal 1.5em/1.2 var(--litm-font-heading); }
+	& .hud-challenge-heading p { margin: 3px 0; font-size: 0.65em; text-transform: uppercase; }
+	& .hud-challenge-rating { display: inline-flex; gap: 2px; vertical-align: middle; }
+	& .hud-challenge-rating i { width: 0.8em; height: 0.8em; background: currentColor; mask: url("../../assets/media/icons/rating_icn.svg") center / contain no-repeat; }
+	& .hud-secret-redacted { display: block; height: 1.1em; border-radius: 3px; background: linear-gradient(90deg, #503c3273, #503c3299, #503c3273); }
+	& .hud-secret-torch {
+		display: grid;
+		place-items: center;
+		width: auto;
+		height: 1.8em;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
+		cursor: pointer;
+
+		& img { display: block; width: auto; height: 100%; border: 0; opacity: 0.35; transition: opacity 0.2s, filter 0.2s; }
+		&:is(:hover, :focus-visible) img { opacity: 0.7; filter: drop-shadow(0 0 4px rgba(255, 160, 40, 0.5)); }
+		&[aria-pressed="true"] img { opacity: 1; filter: drop-shadow(0 0 6px rgba(255, 160, 40, 0.7)); }
+	}
+	& .hud-consequence { display: flex; align-items: baseline; gap: 5px; margin-block: 4px; padding: 0 4px; }
+	& .hud-consequence img { width: 1em; height: 1em; }
 	& .hud-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 	/* Keep the HUD typeface when ru-ru supplies its non-icon button font. */
 	& .hud-body button:not(.icon) { font-family: var(--litm-font-primary) !important; }
