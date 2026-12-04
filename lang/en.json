@@ -644,6 +644,7 @@
 			"keybinding-hint": "Wrap selected text in notation, or insert an empty notation at the cursor. Works in rich text editors and chat."
 		},
 		"ui": {
+			"compact-sheet": "Compact sheet",
 			"challenge-type-placeholder": "Choose Type",
 			"challenge-note-placeholder": "Describe the Challenge",
 			"avatar-position": "Configure Avatar Position",

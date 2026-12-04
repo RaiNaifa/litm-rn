@@ -644,6 +644,7 @@
 			"keybinding-hint": "Оборачивает выделенный текст или вставляет пустую запись в редакторе и чате."
 		},
 		"ui": {
+			"compact-sheet": "Компактный лист",
 			"challenge-type-placeholder": "Выберите тип",
 			"challenge-note-placeholder": "Опишите испытание",
 			"avatar-position": "Настроить позицию аватара",

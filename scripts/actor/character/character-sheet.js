@@ -230,6 +230,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	#editingNoticedTagId = null;
 	#blankEditingNoticedTagId = null;
 	#notesCardExpanded = false;
+	#compact = false;
 	#trackingCardsExpanded = false;
 	#draggedEffectType = null;
 	#eventDocument = null;
@@ -587,6 +588,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		const requested = options.parts ?? ["sheet"];
 		const wants = (part) =>
 			requested.includes("sheet") || requested.includes(part);
+		context.compact = this.#compact;
 		context.notesCard = { expanded: this.#notesCardExpanded };
 		context.activeRoteTagIds = [...getActiveRoteTagIdsForActor(this.actor)];
 		context._id = this.actor.id;
@@ -882,6 +884,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
 	_onRender(context, options) {
 		super._onRender(context, options);
+		this.element.classList.toggle("litm--character-compact", this.#compact);
 		this.#renderListeners?.abort();
 		this.#renderListeners = new (getOwningDocument(
 			this.element,
@@ -1591,6 +1594,21 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			case "add-archived-story":
 				this.#addArchivedStory();
 				break;
+			case "toggle-compact": {
+				const fullWidth = CharacterSheet.DEFAULT_OPTIONS.position.width;
+				this.#compact = !this.#compact;
+				this.element.classList.toggle("litm--character-compact", this.#compact);
+				t.setAttribute("aria-pressed", String(this.#compact));
+				const notesButton = this.element.querySelector(".litm--notes-card-tab");
+				const label = game.i18n.localize(this.#compact ? "Litm.rote.window-title" : "Litm.other.notes");
+				notesButton.dataset.click = this.#compact ? "open" : "toggle-notes-card";
+				notesButton.dataset.tooltip = label;
+				notesButton.setAttribute("aria-label", label);
+				this.setPosition({
+					width: this.#compact ? 400 : fullWidth,
+				});
+				break;
+			}
 			case "toggle-notes-card":
 				this.#notesCardExpanded = !this.#notesCardExpanded;
 				this.element

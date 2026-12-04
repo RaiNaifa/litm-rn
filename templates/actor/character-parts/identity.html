@@ -1,7 +1,14 @@
 <div data-application-part="identity" style="display: contents">
-<label class="litm--sro" for="name">{{localize "Name"}}</label>
-	<input type="text" id="name" name="name" value="{{name}}" autocomplete="off"
-		required />
+	<div class="litm--character-name-row">
+		<button type="button" class="litm--compact-toggle" data-click="toggle-compact"
+			aria-pressed="{{#if compact}}true{{else}}false{{/if}}"
+			aria-label="{{localize 'Litm.ui.compact-sheet'}}" data-tooltip="{{localize 'Litm.ui.compact-sheet'}}">
+			<i class="fa-solid fa-compress" aria-hidden="true"></i>
+		</button>
+		<label class="litm--sro" for="name">{{localize "Name"}}</label>
+		<input type="text" id="name" name="name" value="{{name}}" autocomplete="off"
+			required />
+	</div>
 	<div class="litm--tracking-cards-clip{{#if trackingCardsExpanded}} active{{/if}}"
 		aria-hidden="true">
 		<i class="fa-solid fa-paperclip"></i>
@@ -21,9 +28,11 @@
 		</div>
 		<div class="litm--character-roll-shadow">
 			<button type="button" class="litm--notes-card-tab{{#if notesCard.expanded}} active{{/if}}"
-				data-click="toggle-notes-card" data-tooltip="{{localize 'Litm.other.notes'}}"
-				aria-label="{{localize 'Litm.other.notes'}}">
+				data-click="{{ifThen compact 'open' 'toggle-notes-card'}}" data-id="rotes"
+				data-tooltip="{{localize (ifThen compact 'Litm.rote.window-title' 'Litm.other.notes')}}"
+				aria-label="{{localize (ifThen compact 'Litm.rote.window-title' 'Litm.other.notes')}}">
 				<span class="litm--notes-card-tab-chevron" aria-hidden="true"></span>
+				<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
 			</button>
 			<div class="litm--character-roll-panel">
 				<div>
