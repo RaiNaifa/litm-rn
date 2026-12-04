@@ -24,7 +24,7 @@
 							<ul class="litm--theme-tags">
 								{{#each backpack.archiveContents as |tag|}}
 								<li class="litm--theme-tag embedded" data-id="{{tag.id}}">
-									<div class="litm--theme-tag-button">
+									<div class="litm--theme-tag-button" data-context="tag-menu" data-archive-tag data-id="{{tag.id}}">
 										<span class="tag--name"
 											contenteditable="{{ifThen (eq @root.editingBackpackTagId tag.id) 'true' 'false'}}"
 											data-backpack-tag-field="backpackArchive"

@@ -1,3 +1,4 @@
+import { createBackpackEffect, deleteBackpackEffect, moveBackpackTag } from "../actor/character/backpack-tags.js";
 import {
 	cloneCollection,
 	collectionSnapshot,
@@ -2089,7 +2090,7 @@ export class BackpackCard extends CardReader {
 		};
 		tags.push(tag);
 		await this.actor.update({ [`system.${field}`]: tags }, { validate: false });
-		if (!this.#archiveView) await this.#createBackpackEffect(tag);
+		if (!this.#archiveView) await createBackpackEffect(this.actor, tag);
 		this.render();
 	}
 
@@ -2124,7 +2125,7 @@ export class BackpackCard extends CardReader {
 			},
 			{ validate: false },
 		);
-		await this.#createBackpackEffect(tag);
+		await createBackpackEffect(this.actor, tag);
 		Hooks.callAll("litmActorDataUpdated", this.actor.uuid);
 		this.render();
 	}
@@ -2138,42 +2139,6 @@ export class BackpackCard extends CardReader {
 			{ validate: false },
 		);
 		this.render();
-	}
-
-	async #createBackpackEffect(tag) {
-		if (this.actor.effects.has(tag.id)) return;
-		await this.actor.createEmbeddedDocuments("ActiveEffect", [
-			{
-				_id: tag.id,
-				name: tag.name,
-				disabled: false,
-				transfer: false,
-				flags: {
-					"litm-rn": {
-						type: "tag",
-						values: Array(6).fill(null),
-						value: "",
-						isScratched: false,
-						isHindering: false,
-						isCrispy: false,
-						isPrivate: tag.isPrivate ?? false,
-						ownerType: "backpack",
-						ownerId: "backpack",
-					},
-				},
-			},
-		]);
-	}
-
-	async #deleteBackpackEffect(tag) {
-		const effect =
-			this.actor.effects.get(tag.id) ??
-			this.actor.effects.find((entry) => {
-				const flags = entry.flags?.["litm-rn"];
-				return flags?.ownerType === "backpack" && entry.name === tag.name;
-			});
-		if (effect)
-			await this.actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
 	}
 
 	async #toggleTagSecret(id) {
@@ -2209,29 +2174,12 @@ export class BackpackCard extends CardReader {
 		);
 		await this.actor.update({ [`system.${field}`]: tags }, { validate: false });
 		if (!this.#archiveView && removed)
-			await this.#deleteBackpackEffect(removed);
+			await deleteBackpackEffect(this.actor, removed);
 		this.render();
 	}
 
 	async #moveTag(id, toArchive) {
-		const sourceField = toArchive ? "backpackTags" : "backpackArchive";
-		const targetField = toArchive ? "backpackArchive" : "backpackTags";
-		const source = cloneCollection(this.actor.system[sourceField] ?? []);
-		const target = cloneCollection(this.actor.system[targetField] ?? []);
-		const index = source.findIndex((tag) => tag.id === id);
-		if (index < 0) return;
-		const [tag] = source.splice(index, 1);
-		target.push(tag);
-		await this.actor.update(
-			{
-				[`system.${sourceField}`]: source,
-				[`system.${targetField}`]: target,
-			},
-			{ validate: false },
-		);
-		if (toArchive) await this.#deleteBackpackEffect(tag);
-		else await this.#createBackpackEffect(tag);
-		Hooks.callAll("litmActorDataUpdated", this.actor.uuid);
+		await moveBackpackTag(this.actor, id, toArchive);
 		this.render();
 	}
 

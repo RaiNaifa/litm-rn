@@ -1,3 +1,4 @@
+import { togglePersonalHud } from "../apps/character-hud.js";
 import { ReferenceHandbook } from "../apps/reference-handbook.js";
 import { registerTagFormattingKeybindings } from "../prosemirror/litm-tag-formatting.js";
 import { localize as t } from "../utils.js";
@@ -7,6 +8,17 @@ export class KeyBindings {
 	static register() {
 		registerPrivateCreationKeybinding();
 		registerTagFormattingKeybindings();
+		game.keybindings.register("litm-rn", "togglePersonalHud", {
+			name: t("Litm.hud.toggle-personal"),
+			editable: [{ key: "KeyN" }],
+			onDown: () => {
+				const actor = game.user.character;
+				if (actor?.type === "character" && actor.isOwner) togglePersonalHud(actor);
+				else ui.notifications.warn(t("Litm.ui.warn-no-character"));
+				return true;
+			},
+			precedence: CONST.KEYBINDING_PRECEDENCE.PRIORITY,
+		});
 		game.keybindings.register("litm-rn", "openReferenceHandbook", {
 			name: t("Litm.reference.open-keybinding"),
 			hint: t("Litm.reference.open-keybinding-hint"),

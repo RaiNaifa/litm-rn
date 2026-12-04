@@ -4,6 +4,16 @@
 	"failure": "Miss",
 	"greatness": "Greatness",
 	"Litm": {
+		"hud": {
+			"toggle-personal": "Toggle assigned character HUD",
+			"tags": "Tags",
+			"hero": "Hero",
+			"title": "Character HUD",
+			"backpack": "Backpack",
+			"themes": "Themes",
+			"rotes": "Rotes",
+			"notes": "Notes"
+		},
 		"releaseNotes": {
 			"title": "Legend in the Mist (RN) — Changelog",
 			"close": "Close",

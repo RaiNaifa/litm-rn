@@ -836,6 +836,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		};
 	}
 
+	/** Return the visible actor rows, including statuses grouped under each limit. */
+	getHudTags(actor) {
+		return this.#buildActorTags(actor).filter(tag =>
+			["tag", "status", "limit"].includes(tag.type) && this.#isVisible(tag, actor.isOwner)
+		);
+	}
+
 	#buildActorContext(ref, hiddenActors = []) {
 		const actor = this.#resolveActor(ref);
 		if (!actor) return null;
@@ -1780,7 +1787,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		if (!canManage && isBurnedInRoll) return;
 
 		this.#closeTagContextMenu();
-		const ribbon = trigger.closest(".litm--tag-ribbon, .litm--ribbon-card");
+		const ribbon = trigger.closest(".litm--tag-ribbon, .litm--ribbon-card, .litm--character-hud");
 		this.#contextMenuAnchor = {
 			ref,
 			id,
@@ -1945,6 +1952,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				() => this["toggle-crispy"](null, null, { ref, id }),
 			);
 		}
+		if (canManage && tag.type === "tag" && actor?.type === "character" && trigger.closest(".litm--character-hud"))
+			addOption(t("Litm.ui.to-backpack"), "fa-solid fa-backpack", () =>
+				actor.sheet.moveEffectToBackpack(id));
 		if (canManage && tag.type === "tag" && ["story", "scene"].includes(ref)) {
 			addOption(
 				t(tag.isPermanent ? "Litm.tags.isPermanent" : "Litm.tags.toPermanent"),
@@ -2915,13 +2925,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		this.render();
 	}
 
-	async select(event, target, { ref, id }) {
+	async select(event, target, { ref, id }, actorTag = null) {
 		if (!game.user.isGM) return;
 		if (this.#editingTagId) return;
 		if (event?.detail > 1) return;
 		if (!id) return;
 		if (target.dataset.tagType === "limit") return;
-		const tag = this.#findTag(ref || "story", id);
+		const tag = actorTag ?? this.#findTag(ref || "story", id);
 		if (!tag || tag.isScratched) return;
 
 		const tagName = target.textContent?.trim() || "";
@@ -2933,7 +2943,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		if (changed) this.render();
 	}
 
-	async "player-select"(event, target, { ref, id }) {
+	async "player-select"(event, target, { ref, id }, actorTag = null) {
 		if (
 			game.user.isGM ||
 			!game.user.character ||
@@ -2942,7 +2952,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			!id
 		)
 			return;
-		const tag = this.#findTag(ref, id);
+		const tag = actorTag ?? this.#findTag(ref, id);
 		if (!tag || ["limit", "might"].includes(tag.type)) return;
 		if (tag.isScratched) return;
 		const actorId = game.user.character.id;
@@ -3426,7 +3436,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const sectionName = section?.dataset.section || "story";
 
 		const ribbonActor = event.target.closest(
-			".litm--ribbon-card[data-actor-card], .litm--ribbon-portrait",
+			".litm--ribbon-card[data-actor-card], .litm--ribbon-portrait, .hud-effects[data-ref]",
 		);
 		const ribbonTags = event.target.closest(
 			".litm--ribbon-tags, .litm--ribbon-card, .litm--tag-ribbon",

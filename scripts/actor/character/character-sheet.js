@@ -1,3 +1,5 @@
+import { moveBackpackTag } from "./backpack-tags.js";
+import { openCharacterHud } from "../../apps/character-hud.js";
 import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { AvatarPositionApp } from "../../apps/avatar-position.js";
 import { requestBackgroundRender } from "../../apps/background-render.js";
@@ -41,6 +43,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		window: { resizable: false },
 		form: { submitOnChange: true },
 		actions: {
+			openCharacterHud() { return openCharacterHud(this.actor); },
 			editImage: CharacterSheet.#onEditImage,
 			sendQuintessence: CharacterSheet.#onSendQuintessence,
 			configureAvatarPosition: CharacterSheet.#onConfigureAvatarPosition,
@@ -372,6 +375,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	_getHeaderControls() {
 		return [
 			...super._getHeaderControls(),
+			{ action: "openCharacterHud", icon: "fas fa-id-card", label: "Litm.hud.title", ownership: "OWNER" },
 			{
 				action: "configureAvatarPosition",
 				icon: "fas fa-image",
@@ -1824,8 +1828,20 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		return found ? { tag: cloneCollection(found), kind: "other" } : null;
 	}
 
-	#openTagContextMenu(event, id, trigger) {
-		const resolved = this.#findCharacterTag(id);
+	/** Open the character tag menu from a HUD control. */
+	openHudTagMenu(event, edit) {
+		if (this.actor.isOwner) this.#openTagContextMenu(event, event.currentTarget.dataset.id, event.currentTarget, edit);
+	}
+
+	/** Apply the sheet roll-selection rules to a HUD tag. */
+	selectHudTag(event) {
+		if (this.actor.isOwner) return this.#select(event);
+	}
+
+	#openTagContextMenu(event, id, trigger, edit = null) {
+		const archived = trigger.hasAttribute("data-archive-tag")
+			&& this.system.backpackArchive.find(tag => tag.id === id);
+		const resolved = archived ? { kind: "archive", tag: archived } : this.#findCharacterTag(id);
 		if (!resolved) return;
 		const doc = getOwningDocument(trigger);
 		const win = getOwningWindow(trigger);
@@ -1862,142 +1878,154 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			menu.append(button);
 		};
 
-		if (resolved.kind === "effect") {
-			addOption(t("Litm.ui.edit-effect"), "fa-solid fa-pen", () =>
-				this.#editEffectTag(resolved.tag.id),
-			);
-		}
+		if (resolved.kind === "archive") {
+			addOption(t("Litm.ui.to-backpack"), "fa-solid fa-backpack", () =>
+				moveBackpackTag(this.actor, id, false));
+			addOption(t("Litm.ui.move-to-tracking-cards"), "fa-solid fa-arrow-right-to-bracket", () =>
+				this.#moveBackpackTagToTracking(resolved.tag, "backpackArchive"));
+			addOption(t("Litm.ui.remove"), "fa-solid fa-trash", () =>
+				this.#removeCharacterTag(resolved), { separator: true });
+		} else {
+			if (resolved.kind === "effect") {
+				addOption(t("Litm.ui.edit-effect"), "fa-solid fa-pen", () =>
+					edit ? edit(resolved.tag.id) : this.#editEffectTag(resolved.tag.id),
+				);
+			}
 
-		addOption(
-			t(
-				resolved.tag.isPrivate
-					? "Litm.ui.reveal-secret-tag"
-					: "Litm.ui.make-secret",
-			),
-			"fa-solid fa-mask",
-			() => this.#toggleTagPrivate(resolved),
-		);
-
-		const share = doc.createElement("div");
-		share.className = "litm--character-tag-menu-share";
-		const shareLabel = doc.createElement("div");
-		shareLabel.className = "litm--character-tag-menu-label";
-		shareLabel.innerHTML = `<i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>${t("Litm.ui.share-roll-with")}</span>`;
-		share.append(shareLabel);
-		const portraits = doc.createElement("div");
-		portraits.className = "litm--character-tag-menu-portraits";
-		const fellowshipId = this.system.fellowshipId;
-		const fellowMembers = getFellowshipActors(fellowshipId).filter(
-			(actor) => actor.type === "character" && actor.id !== this.actor.id,
-		);
-		for (const actor of fellowMembers) {
-			const button = doc.createElement("button");
-			button.type = "button";
-			button.dataset.actorId = actor.id;
-			button.dataset.tooltip = actor.name;
-			const image = doc.createElement("img");
-			image.src = actor.img;
-			image.alt = actor.name;
-			button.append(image);
-			button.addEventListener("click", async (event) => {
-				event.stopPropagation();
-				this.#closeTagContextMenu();
-				await this.#shareTagInRoll(resolved, actor);
-			});
-			portraits.append(button);
-		}
-		if (!resolved.tag.isScratched) {
-			share.append(portraits);
-			menu.append(share);
-		}
-
-		const isBurnedInRoll = [
-			...(game.litm?.rollSelection?.get(this.actor.id)?.values() || []),
-		].some((tagMap) => tagMap.get(resolved.tag.id) === "burned");
-		if (
-			([
-				"theme-title",
-				"theme-power",
-				"story-title",
-				"story-tag",
-				"backpack",
-			].includes(resolved.kind) ||
-				(resolved.kind === "effect" && resolved.tag.type === "tag")) &&
-			!resolved.tag.isScratched &&
-			!resolved.tag.isHindering &&
-			!resolved.tag.isCrispy &&
-			!isBurnedInRoll
-		) {
-			addOption(t("Litm.ui.burn-in-roll"), "fa-solid fa-fire", () =>
-				this.#burnTagInRoll(resolved.tag),
-			);
-		}
-		if (resolved.kind === "effect" && resolved.tag.type === "tag") {
 			addOption(
 				t(
-					resolved.tag.isCrispy
-						? "Litm.ui.single-use-active"
-						: "Litm.ui.make-single-use",
+					resolved.tag.isPrivate
+						? "Litm.ui.reveal-secret-tag"
+						: "Litm.ui.make-secret",
 				),
-				"fa-solid fa-hourglass-half",
-				async () => {
-					const isCrispy = !resolved.tag.isCrispy;
-					if (isCrispy)
-						game.litm?.normalizeBurnedTagSelections?.(resolved.tag.id);
-					await this.#toggleEffectFlag(resolved.tag.id, "isCrispy", isCrispy);
-					if (isCrispy)
-						game.litm?.normalizeBurnedTagSelections?.(resolved.tag.id);
-				},
+				"fa-solid fa-mask",
+				() => this.#toggleTagPrivate(resolved),
 			);
+
+			const share = doc.createElement("div");
+			share.className = "litm--character-tag-menu-share";
+			const shareLabel = doc.createElement("div");
+			shareLabel.className = "litm--character-tag-menu-label";
+			shareLabel.innerHTML = `<i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>${t("Litm.ui.share-roll-with")}</span>`;
+			share.append(shareLabel);
+			const portraits = doc.createElement("div");
+			portraits.className = "litm--character-tag-menu-portraits";
+			const fellowshipId = this.system.fellowshipId;
+			const fellowMembers = getFellowshipActors(fellowshipId).filter(
+				(actor) => actor.type === "character" && actor.id !== this.actor.id,
+			);
+			for (const actor of fellowMembers) {
+				const button = doc.createElement("button");
+				button.type = "button";
+				button.dataset.actorId = actor.id;
+				button.dataset.tooltip = actor.name;
+				const image = doc.createElement("img");
+				image.src = actor.img;
+				image.alt = actor.name;
+				button.append(image);
+				button.addEventListener("click", async (event) => {
+					event.stopPropagation();
+					this.#closeTagContextMenu();
+					await this.#shareTagInRoll(resolved, actor);
+				});
+				portraits.append(button);
+			}
+			if (!resolved.tag.isScratched) {
+				share.append(portraits);
+				menu.append(share);
+			}
+
+			const isBurnedInRoll = [
+				...(game.litm?.rollSelection?.get(this.actor.id)?.values() || []),
+			].some((tagMap) => tagMap.get(resolved.tag.id) === "burned");
+			if (
+				([
+					"theme-title",
+					"theme-power",
+					"story-title",
+					"story-tag",
+					"backpack",
+				].includes(resolved.kind) ||
+					(resolved.kind === "effect" && resolved.tag.type === "tag")) &&
+				!resolved.tag.isScratched &&
+				!resolved.tag.isHindering &&
+				!resolved.tag.isCrispy &&
+				!isBurnedInRoll
+			) {
+				addOption(t("Litm.ui.burn-in-roll"), "fa-solid fa-fire", () =>
+					this.#burnTagInRoll(resolved.tag),
+				);
+			}
+			if (resolved.kind === "effect" && resolved.tag.type === "tag") {
+				addOption(
+					t(
+						resolved.tag.isCrispy
+							? "Litm.ui.single-use-active"
+							: "Litm.ui.make-single-use",
+					),
+					"fa-solid fa-hourglass-half",
+					async () => {
+						const isCrispy = !resolved.tag.isCrispy;
+						if (isCrispy)
+							game.litm?.normalizeBurnedTagSelections?.(resolved.tag.id);
+						await this.#toggleEffectFlag(resolved.tag.id, "isCrispy", isCrispy);
+						if (isCrispy)
+							game.litm?.normalizeBurnedTagSelections?.(resolved.tag.id);
+					},
+				);
+			}
+			if (resolved.kind === "effect" && resolved.tag.type === "status") {
+				addOption(
+					t("Litm.ui.decrease-status"),
+					"fa-solid fa-arrow-left",
+					async () => {
+						const keepOpen = await this.#decreaseEffectStatus(resolved.tag.id);
+						if (!keepOpen) this.#closeTagContextMenu();
+					},
+					{ close: false },
+				);
+			}
+			if (resolved.kind === "effect" && resolved.tag.type === "tag") {
+				addOption(t("Litm.ui.to-backpack"), "fa-solid fa-backpack", () =>
+					this.#moveEffectTagToBackpack(resolved),
+				);
+			}
+			if (resolved.kind === "backpack")
+				addOption(t("Litm.ui.to-archive"), "fa-solid fa-box-archive", () =>
+					moveBackpackTag(this.actor, id, true));
+			if (resolved.kind === "backpack" && !resolved.tag.isScratched) {
+				addOption(
+					t("Litm.ui.move-to-tracking-cards"),
+					"fa-solid fa-arrow-right-to-bracket",
+					() => this.#moveBackpackTagToTracking(resolved.tag),
+				);
+			}
+			if (["story-title", "story-tag"].includes(resolved.kind))
+				addOption(t("Litm.ui.open-story-theme"), "fa-solid fa-book-open", () =>
+					resolved.story?.sheet.render({ force: true }),
+				);
+			if (["backpack", "story-tag"].includes(resolved.kind))
+				addOption(
+					t("Litm.ui.remove"),
+					"fa-solid fa-trash",
+					() => this.#removeCharacterTag(resolved),
+					{ separator: true },
+				);
+			if (resolved.kind === "effect")
+				addOption(
+					t("Litm.ui.remove"),
+					"fa-solid fa-trash",
+					() => this.#deleteEffectTag(resolved.tag.id),
+					{ separator: true },
+				);
+			if (resolved.kind === "story-title")
+				addOption(
+					t("Litm.ui.remove-story-theme"),
+					"fa-solid fa-trash",
+					() => this.#removeStoryTheme(resolved.story),
+					{ separator: true },
+				);
 		}
-		if (resolved.kind === "effect" && resolved.tag.type === "status") {
-			addOption(
-				t("Litm.ui.decrease-status"),
-				"fa-solid fa-arrow-left",
-				async () => {
-					const keepOpen = await this.#decreaseEffectStatus(resolved.tag.id);
-					if (!keepOpen) this.#closeTagContextMenu();
-				},
-				{ close: false },
-			);
-		}
-		if (resolved.kind === "effect" && resolved.tag.type === "tag") {
-			addOption(t("Litm.ui.to-backpack"), "fa-solid fa-backpack", () =>
-				this.#moveEffectTagToBackpack(resolved),
-			);
-		}
-		if (resolved.kind === "backpack" && !resolved.tag.isScratched) {
-			addOption(
-				t("Litm.ui.move-to-tracking-cards"),
-				"fa-solid fa-arrow-right-to-bracket",
-				() => this.#moveBackpackTagToTracking(resolved.tag),
-			);
-		}
-		if (["story-title", "story-tag"].includes(resolved.kind))
-			addOption(t("Litm.ui.open-story-theme"), "fa-solid fa-book-open", () =>
-				resolved.story?.sheet.render({ force: true }),
-			);
-		if (["backpack", "story-tag"].includes(resolved.kind))
-			addOption(
-				t("Litm.ui.remove"),
-				"fa-solid fa-trash",
-				() => this.#removeCharacterTag(resolved),
-				{ separator: true },
-			);
-		if (resolved.kind === "effect")
-			addOption(
-				t("Litm.ui.remove"),
-				"fa-solid fa-trash",
-				() => this.#deleteEffectTag(resolved.tag.id),
-				{ separator: true },
-			);
-		if (resolved.kind === "story-title")
-			addOption(
-				t("Litm.ui.remove-story-theme"),
-				"fa-solid fa-trash",
-				() => this.#removeStoryTheme(resolved.story),
-				{ separator: true },
-			);
 
 		doc.body.append(menu);
 		this.#tagContextMenu = menu;
@@ -2136,10 +2164,10 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		});
 	}
 
-	async #moveBackpackTagToTracking(tag) {
-		const tags = cloneCollection(this.system.backpackTags ?? []);
+	async #moveBackpackTagToTracking(tag, field = "backpackTags") {
+		const tags = cloneCollection(this.system[field] ?? []);
 		const index = tags.findIndex((entry) => entry.id === tag.id);
-		if (index < 0 || tags[index].isScratched) return;
+		if (index < 0 || (field === "backpackTags" && tags[index].isScratched)) return;
 		const [movedTag] = tags.splice(index, 1);
 		const linkedEffect = this.actor.effects.get(movedTag.id);
 		if (linkedEffect) {
@@ -2161,7 +2189,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 					flags: {
 						["litm-rn"]: {
 							type: "tag",
-							isScratched: false,
+							isScratched: movedTag.isScratched ?? false,
 							isPrivate: movedTag.isPrivate ?? false,
 							isCrispy: false,
 						},
@@ -2170,11 +2198,17 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			]);
 		}
 		await this.actor.update(
-			{ "system.backpackTags": tags },
+			{ [`system.${field}`]: tags },
 			{ validate: false },
 		);
 		game.litm?.removeTagFromAllRolls?.(tag.id);
 		Hooks.callAll("litmActorDataUpdated", this.actor.uuid);
+	}
+
+	moveEffectToBackpack(id) {
+		const resolved = this.#findCharacterTag(id);
+		if (this.actor.isOwner && resolved?.kind === "effect" && resolved.tag.type === "tag")
+			return this.#moveEffectTagToBackpack(resolved);
 	}
 
 	async #moveEffectTagToBackpack({ tag }) {
@@ -2235,7 +2269,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			],
 			{ render: false },
 		);
-		const li = this.element.querySelector(`.litm--story-tag[data-id="${id}"]`);
+		const li = this.element?.querySelector(`.litm--story-tag[data-id="${id}"]`);
 		li?.querySelectorAll(".litm--story-checkbox").forEach((checkbox, index) => {
 			checkbox.checked = Boolean(shifted[index]);
 		});
@@ -2256,12 +2290,13 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	}
 
 	async #removeCharacterTag({ tag, kind, story }) {
-		if (kind === "backpack") {
-			const tags = (this.system.backpackTags ?? []).filter(
+		if (kind === "backpack" || kind === "archive") {
+			const field = kind === "archive" ? "backpackArchive" : "backpackTags";
+			const tags = (this.system[field] ?? []).filter(
 				(entry) => entry.id !== tag.id,
 			);
 			await this.actor.update(
-				{ "system.backpackTags": tags },
+				{ [`system.${field}`]: tags },
 				{ validate: false },
 			);
 		} else if (kind === "story-tag" && story) {

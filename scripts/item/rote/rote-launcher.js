@@ -297,10 +297,7 @@ export class RotesWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 		return {
 			...(await super._prepareContext(options)),
 			actor,
-			rotes:
-				actor?.items.filter(
-					(item) => item.type === "rote" && linkedTag(item),
-				) ?? [],
+			rotes: getActorRotes(actor),
 			members:
 				game.user.isGM && fellow
 					? game.actors.filter(
@@ -319,39 +316,51 @@ export class RotesWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 				this.actorId = event.currentTarget.value;
 				this.render({ force: true });
 			});
-		this.element.querySelectorAll("[data-rotes-use]").forEach((button) => {
-			button.addEventListener("click", () => useRote(button.dataset.rotesUse));
-			button.addEventListener("dragstart", (event) => {
-				event.dataTransfer.setData(
-					"text/plain",
-					JSON.stringify({
-						type: DRAG_TYPE,
-						uuid: button.dataset.rotesUse,
-						name: button.dataset.rotesName,
-						img: button.dataset.rotesImg,
-					}),
-				);
-			});
-		});
-		this.element.querySelectorAll("[data-rotes-export]").forEach((button) =>
-			button.addEventListener("click", async () => {
-				const rote = await fromUuid(button.dataset.rotesExport);
-				if (!rote || !game.user.can("ITEM_CREATE"))
-					return ui.notifications.error(t("Litm.rote.export-denied"));
-				const data = rote.toObject();
-				delete data._id;
-				delete data.flags?.["litm-rn"]?.roteLink;
-				await getDocumentClass("Item").create(data);
-			}),
-		);
-		this.element.querySelectorAll("[data-rotes-edit]").forEach((button) =>
-			button.addEventListener("click", async () =>
-				(await fromUuid(button.dataset.rotesEdit))?.sheet.render({
-					force: true,
-				}),
-			),
-		);
+		bindRoteCards(this.element);
 	}
+}
+
+/** Get the techniques linked to this actor's tags. */
+export function getActorRotes(actor) {
+	return (
+		actor?.items.filter((item) => item.type === "rote" && linkedTag(item)) ?? []
+	);
+}
+
+/** Bind the shared technique cards in the sheet window and HUD. */
+export function bindRoteCards(root) {
+	root.querySelectorAll("[data-rotes-use]").forEach((button) => {
+		button.addEventListener("click", () => useRote(button.dataset.rotesUse));
+		button.addEventListener("dragstart", (event) => {
+			event.dataTransfer.setData(
+				"text/plain",
+				JSON.stringify({
+					type: DRAG_TYPE,
+					uuid: button.dataset.rotesUse,
+					name: button.dataset.rotesName,
+					img: button.dataset.rotesImg,
+				}),
+			);
+		});
+	});
+	root.querySelectorAll("[data-rotes-export]").forEach((button) =>
+		button.addEventListener("click", async () => {
+			const rote = await fromUuid(button.dataset.rotesExport);
+			if (!rote || !game.user.can("ITEM_CREATE"))
+				return ui.notifications.error(t("Litm.rote.export-denied"));
+			const data = rote.toObject();
+			delete data._id;
+			delete data.flags?.["litm-rn"]?.roteLink;
+			await getDocumentClass("Item").create(data);
+		}),
+	);
+	root.querySelectorAll("[data-rotes-edit]").forEach((button) =>
+		button.addEventListener("click", async () =>
+			(await fromUuid(button.dataset.rotesEdit))?.sheet.render({
+				force: true,
+			}),
+		),
+	);
 }
 
 /** Install a launcher Macro when a Rote is dragged to a hotbar slot. */

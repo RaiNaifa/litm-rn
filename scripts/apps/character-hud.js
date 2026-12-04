@@ -1,0 +1,514 @@
+import { createBackpackEffect } from "../actor/character/backpack-tags.js";
+import { createPrivate } from "../system/private-creation.js";
+import { cloneCollection } from "../data/keyed-collections.js";
+import { bindRoteCards, getActorRotes } from "../item/rote/rote-launcher.js";
+
+const { ApplicationV2, HandlebarsApplicationMixin } =
+	foundry.applications.api;
+const sections = ["tags", "themes", "backpack", "hero", "notes", "rotes"];
+const windows = new Map();
+const sharedHudId = "litm-token-hud";
+const sharedSectionByActorType = new Map();
+const key = (section) => `Litm.hud.${section}`;
+const enrich = (html) =>
+	foundry.applications.ux.TextEditor.implementation.enrichHTML(html || "");
+const escapeText = (value) => foundry.utils.escapeHTML(value ?? "");
+
+class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
+	static DEFAULT_OPTIONS = {
+		classes: ["litm", "litm--character-hud"],
+		position: { width: 400, height: "auto" },
+	};
+	static PARTS = {
+		main: { template: "systems/litm-rn/templates/apps/character-hud.html" },
+	};
+
+	section = "tags";
+	backpackArchive = false;
+
+	get title() {
+		return game.i18n.localize(key("title"));
+	}
+
+	get storageKey() {
+		return ["litm-hud", game.world.id, game.user.id, this.id].join("/");
+	}
+
+	async _prepareContext() {
+		const actor = this.actor;
+		if (!actor?.isOwner) return {};
+		const system = actor.system;
+		const section = this.section;
+		const themes = system.themes.filter((theme) => !theme.isEmpty);
+		const groups = [];
+		const add = (name, tags = [], specials = [], theme = null) =>
+			groups.push({ name, tags, specials, theme });
+		if (section === "backpack" && !this.backpackArchive)
+			add("", system.backpackTags);
+		if (section === "hero") {
+			for (const tag of system.relationships)
+				add(game.actors.get(tag.fellowActorId)?.name, [tag]);
+			if (system.quintessences.length)
+				add("", [], system.quintessences);
+		}
+		if (section === "themes") {
+			for (const theme of themes) {
+				const power = [theme.themeTag, ...theme.powerTags]
+					.filter(Boolean)
+					.map((tag) => ({ ...tag, type: "powerTag" }));
+				const weakness = theme.weaknessTags.map((tag) => ({
+					...tag,
+					type: "weaknessTag",
+					isHindering: true,
+				}));
+				add(
+					theme.themeTag?.name || theme.name,
+					[...power, ...weakness],
+					theme.specials,
+					theme,
+				);
+			}
+		}
+		for (const group of groups) {
+			if (group.theme) {
+				const icons = CONFIG.litm.themeicon_src;
+				group.theme = {
+					mightIcon: `${icons[group.theme.level] || icons.origin}-color_litm_icn.svg`,
+					motivation: group.theme.motivation?.trim(),
+					enrichedNote: await enrich(group.theme.note),
+				};
+			}
+			group.specials = await Promise.all(
+				group.specials.map(async (special) => ({
+					id: special.id,
+					name: special.name,
+					description: special.description,
+					enrichedDescription: await enrich(special.description),
+				})),
+			);
+		}
+		const rotes = section === "rotes" ? getActorRotes(actor) : [];
+		const effects = section === "tags" ? ui.combat.getHudTags(actor) : [];
+		const effectSelections = {};
+		for (const [actorId, refs] of game.litm.rollSelection) {
+			if (!game.user.isGM && actorId !== game.user.character?.id) continue;
+			for (const [id, state] of refs.get(actor.uuid) ?? []) {
+				effectSelections[id] ??= { portraits: [] };
+				const selected = effectSelections[id];
+				if (game.user.isGM) {
+					const hero = game.actors.get(actorId);
+					if (hero) selected.portraits.push({ img: hero.img, name: hero.name });
+				} else {
+					selected.active = true;
+					selected.burned = state === "burned";
+				}
+			}
+		}
+		return {
+			actor,
+			effectSelections,
+			section,
+			groups,
+			effects,
+			rotes,
+			backpackArchive: this.backpackArchive,
+			archiveTags: system.backpackArchive,
+
+			buttons: sections.map((id) => ({
+				id,
+				label: key(id),
+				active: section === id,
+			})),
+			note: section === "notes" && (await enrich(system.note)),
+			noticed: section === "notes" && await Promise.all(system.noticedTags.map(async (tag) => ({
+				id: tag.id,
+				enrichedName: await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+					`{${escapeText(tag.name)}}`, { inline: true },
+				),
+			}))),
+			bio: section === "hero" && (await enrich(system.bio)),
+		};
+	}
+
+	_onRender(context, options) {
+		super._onRender(context, options);
+		const actor = context.actor;
+		const root = this.element;
+		root.hidden = Boolean(this.selectionHidden);
+		const bind = (selector, event, fn) =>
+			root
+				.querySelectorAll(selector)
+				.forEach((el) => el.addEventListener(event, fn));
+		if (!actor?.isOwner) return;
+		bind("[data-hud-grip]", "dblclick", () =>
+			actor.sheet.render({ force: true }),
+		);
+		bind("[data-hud-close]", "click", () => this.close());
+		bind("[data-hud-grip]", "pointerdown", (event) => {
+			if (event.button !== 0) return;
+			event.preventDefault();
+			const grip = event.currentTarget;
+			const pointer = event.pointerId;
+			const dx = event.clientX - this.position.left;
+			const dy = event.clientY - this.position.top;
+			const move = (e) => {
+				if (e.pointerId !== pointer) return;
+				this.setPosition({
+					left: Math.max(
+						0,
+						Math.min(innerWidth - root.offsetWidth, e.clientX - dx),
+					),
+					top: Math.max(
+						0,
+						Math.min(innerHeight - root.offsetHeight, e.clientY - dy),
+					),
+				});
+				this.#rememberEdge();
+			};
+			const end = (e) => {
+				if (e.pointerId !== pointer) return;
+				grip.removeEventListener("pointermove", move);
+				grip.removeEventListener("lostpointercapture", end);
+				this.#rememberEdge();
+				localStorage.setItem(
+					this.storageKey,
+					JSON.stringify({
+						left: this.position.left,
+						top: this.position.top,
+						bottomGap: this.bottomGap,
+					}),
+				);
+			};
+			grip.setPointerCapture(pointer);
+			grip.addEventListener("pointermove", move);
+			grip.addEventListener("lostpointercapture", end);
+		});
+		bind("[data-section]", "click", (e) => {
+			this.backpackArchive = false;
+			this.section = e.currentTarget.dataset.section;
+			if (this.id === sharedHudId)
+				sharedSectionByActorType.set(actor.type, this.section);
+			this.render();
+		});
+		bind("[data-backpack-view]", "click", (e) => {
+			this.backpackArchive = e.currentTarget.dataset.backpackView === "archive";
+			this.render();
+		});
+		bind("[data-add-backpack-tag]", "click", (event) => {
+			const archived = this.backpackArchive;
+			const field = archived ? "backpackArchive" : "backpackTags";
+			const isPrivate = createPrivate(event);
+			const editor = document.createElement("span");
+			editor.className = "hud-backpack-editor";
+			editor.contentEditable = "plaintext-only";
+			root.querySelector(".hud-group-tags").append(editor);
+			editor.focus();
+			editor.addEventListener("keydown", (e) => {
+				if (e.isComposing || !["Enter", "Escape"].includes(e.key)) return;
+				e.preventDefault();
+				if (e.key === "Escape") editor.textContent = "";
+				editor.blur();
+			});
+			editor.addEventListener("blur", async () => {
+				const name = editor.textContent.trim();
+				editor.remove();
+				if (!name) return;
+				const tag = { id: foundry.utils.randomID(), name, type: "backpack", isPrivate, isScratched: false };
+				const tags = cloneCollection(actor.system[field]);
+				tags.push(tag);
+				await actor.update({ [`system.${field}`]: tags }, { validate: false });
+				if (!archived) await createBackpackEffect(actor, tag);
+				Hooks.callAll("litmActorDataUpdated", actor.uuid);
+			}, { once: true });
+		});
+		if (context.section === "rotes") bindRoteCards(root);
+		const manager = ui.combat;
+		const selectAction = game.user.isGM ? "select" : "player-select";
+		const groupTags = new Map(
+			context.groups.flatMap((group) => group.tags.map((tag) => [tag.id, tag])),
+		);
+		bind(".hud-group [data-roll]", "click", (e) => {
+			const target = e.currentTarget;
+			return manager[selectAction](
+				e,
+				target,
+				target.dataset,
+				groupTags.get(target.dataset.id),
+			);
+		});
+		bind(".hud-group [data-roll], [data-archive-tag]", "contextmenu", (e) => {
+			e.preventDefault();
+			actor.sheet.openHudTagMenu(e);
+		});
+		for (const wrapper of root.querySelectorAll("[data-limit-id]")) {
+			const card = wrapper.querySelector(".hud-limit-card");
+			if (!card) continue;
+			const show = () => {
+				if (!card.isConnected || root.hidden) return;
+				if (!card.matches(":popover-open")) card.showPopover();
+				const rect = wrapper.getBoundingClientRect();
+				card.style.left = `${Math.max(0, Math.min(rect.left, innerWidth - card.offsetWidth))}px`;
+				card.style.top = `${rect.bottom + card.offsetHeight <= innerHeight ? rect.bottom : Math.max(0, rect.top - card.offsetHeight)}px`;
+			};
+			wrapper.addEventListener("pointerenter", show);
+			wrapper.addEventListener("pointerleave", () => card.hidePopover());
+		}
+		bind("[data-effect]", "click", (e) => {
+			if (
+				e.target.isContentEditable ||
+				e.currentTarget.dataset.tagType === "limit"
+			)
+				return;
+			const target = e.currentTarget.querySelector(".litm--tm-tag-name");
+			return manager[selectAction](e, target, target.dataset);
+		});
+		for (const type of [
+			"contextmenu",
+			"dragstart",
+			"dragend",
+			"dragover",
+			"drop",
+		])
+			bind("[data-effect]", type, (e) => manager.handleRibbonTagEvent(e));
+		bind("[data-create]", "click", async (e) => {
+			const button = e.currentTarget;
+			if (this.creatingEffect) return;
+			this.creatingEffect = true;
+			try {
+				let createdId;
+				await manager[`add-${button.dataset.create}`](e, button,
+					{ section: `actor-${actor.uuid}` }, id => { createdId = id; });
+				if (this.actor !== actor || !this.rendered || this.selectionHidden || this.section !== "tags") return;
+				await this.render();
+				const row = createdId && this.element.querySelector(`[data-effect="${CSS.escape(createdId)}"]`);
+				if (row && this.actor === actor && !this.selectionHidden) {
+					this.bringToFront();
+					manager.editRibbonTag(row);
+				}
+			} finally {
+				this.creatingEffect = false;
+			}
+		});
+		const saveNoticed = (tags) => actor.update({ "system.noticedTags": tags }, { validate: false });
+		const editNoticed = (editor, id) => {
+			if (editor.isContentEditable) return;
+			const original = actor.system.noticedTags.find((tag) => tag.id === id);
+			editor.textContent = original?.name ?? "";
+			editor.contentEditable = "plaintext-only";
+			editor.focus();
+			const controller = new AbortController();
+			editor.addEventListener("keydown", (event) => {
+				if (event.key === "Enter" && !event.isComposing) {
+					event.preventDefault();
+					editor.blur();
+				}
+			}, { signal: controller.signal });
+			editor.addEventListener("blur", async () => {
+				controller.abort();
+				editor.removeAttribute("contenteditable");
+				const name = editor.textContent.trim();
+				const tags = cloneCollection(actor.system.noticedTags);
+				const index = tags.findIndex((tag) => tag.id === id);
+				if (index >= 0 && !name) tags.splice(index, 1);
+				else if (name && (index >= 0 || !original)) {
+					const tag = index >= 0 ? tags[index] : { id };
+					tag.name = name;
+					tag.type = /-\d+$/.test(name) ? "status" : "tag";
+					if (index < 0) tags.push(tag);
+				} else {
+					this.render();
+					return;
+				}
+				await saveNoticed(tags);
+				if (this.rendered && editor.isConnected) this.render();
+			}, { once: true });
+		};
+		bind("[data-notice]", "click", () => {
+			const row = document.createElement("li");
+			const editor = document.createElement("span");
+			editor.className = "litm--noticed-tag-name";
+			row.append(editor);
+			root.querySelector(".litm--noticed-tags").append(row);
+			editNoticed(editor, foundry.utils.randomID());
+		});
+		bind("[data-noticed-id]", "dblclick", (event) =>
+			editNoticed(event.currentTarget, event.currentTarget.dataset.noticedId));
+		bind("[data-remove-noticed]", "click", (event) =>
+			saveNoticed(cloneCollection(actor.system.noticedTags).filter((tag) =>
+				tag.id !== event.currentTarget.dataset.removeNoticed)));
+		bind(".hud-group [data-roll]", "keydown", (event) => {
+			if (event.key === "Enter" || event.key === " ") {
+				event.preventDefault();
+				event.currentTarget.click();
+			}
+		});
+		bind("[data-share]", "click", async (e) => {
+			const id = e.currentTarget.dataset.share;
+			const special = context.groups
+				.flatMap((g) => g.specials)
+				.find((s) => s.id === id);
+			if (special)
+				await CONFIG.ChatMessage.documentClass.create({
+					speaker: CONFIG.ChatMessage.documentClass.getSpeaker({ actor }),
+					content: `<strong>${escapeText(special.name)}</strong> ${await enrich(special.description)}`,
+				});
+		});
+		if (options.isFirstRender) {
+			const rect = document.querySelector("#hotbar")?.getBoundingClientRect();
+			let pos;
+			try {
+				pos = JSON.parse(localStorage.getItem(this.storageKey));
+			} catch {
+				// Fall back to the hotbar when the saved position is unavailable.
+			}
+			this.setPosition({
+				left: Math.max(
+					0,
+					Math.min(
+						innerWidth - root.offsetWidth,
+						pos?.left ?? rect?.left ?? 12,
+					),
+				),
+				top: Math.max(
+					26,
+					Math.min(
+						innerHeight - root.offsetHeight,
+						(Number.isFinite(pos?.bottomGap)
+							? innerHeight - pos.bottomGap - root.offsetHeight
+							: pos?.top) ??
+							(rect?.top || innerHeight - 64) - root.offsetHeight - 8,
+					),
+				),
+			});
+			this.#rememberEdge();
+			this.onViewportResize = () => this.#rememberEdge();
+			window.addEventListener("resize", this.onViewportResize);
+		}
+	}
+
+	#rememberEdge() {
+		const rect = this.element.getBoundingClientRect();
+		this.bottomGap =
+			rect.top + rect.height / 2 >= innerHeight / 2
+				? Math.max(0, innerHeight - rect.bottom)
+				: null;
+		const above = this.bottomGap !== null;
+		this.element.dataset.expand = above ? "up" : "down";
+		this.element.style.setProperty(
+			"--hud-room",
+			`${Math.max(32, above ? rect.top - 28 : innerHeight - rect.bottom - 4)}px`,
+		);
+	}
+
+	_onClose(options) {
+		window.removeEventListener("resize", this.onViewportResize);
+		windows.delete(this.id);
+		super._onClose(options);
+		if (this.id !== sharedHudId && canvas.tokens?.controlled.some(token => token.actor?.uuid === this.actor.uuid))
+			syncSelection();
+	}
+}
+
+const personalHudId = actor => `litm-hud-${actor.uuid.replaceAll(".", "-")}`;
+
+export function togglePersonalHud(actor) {
+	const app = windows.get(personalHudId(actor));
+	if (app) return app.close();
+	return openCharacterHud(actor);
+}
+
+/** Open or refocus an actor-bound HUD or one of its content windows. */
+export function openCharacterHud(actor, shared = false) {
+	if (actor?.type !== "character" || !actor.isOwner) return;
+	const personalId = personalHudId(actor);
+	if (shared && windows.has(personalId)) {
+		hideSharedHud();
+		return;
+	}
+	if (!shared && windows.get(sharedHudId)?.actor?.uuid === actor.uuid)
+		hideSharedHud();
+	const id = shared ? sharedHudId : personalId;
+	const app = windows.get(id) ?? new CharacterHud({ id });
+
+	if (shared) app.section = sharedSectionByActorType.get(actor.type) ?? "tags";
+	if (app.actor !== actor || app.selectionHidden) {
+		app.backpackArchive = false;
+	}
+	app.selectionHidden = false;
+	app.actor = actor;
+	windows.set(id, app);
+	if (app.element) app.element.hidden = false;
+	app.render({ force: true });
+	if (!shared && app.rendered) app.bringToFront();
+}
+
+let frame;
+function hideSharedHud() {
+	const app = windows.get(sharedHudId);
+	if (!app) return;
+	app.selectionHidden = true;
+	if (app.element) app.element.hidden = true;
+}
+
+function syncSelection(token) {
+	cancelAnimationFrame(frame);
+	frame = requestAnimationFrame(() => {
+		const selected = token?.controlled
+			? token
+			: canvas.tokens?.controlled.at(-1);
+		if (selected?.actor?.type === "character" && selected.actor.isOwner)
+			openCharacterHud(selected.actor, true);
+		else hideSharedHud();
+	});
+}
+Hooks.on("controlToken", syncSelection);
+Hooks.on("canvasReady", () => syncSelection());
+Hooks.on("canvasTearDown", () => {
+	cancelAnimationFrame(frame);
+	windows.get("litm-token-hud")?.close();
+});
+for (const hook of [
+	"updateActor",
+	"createActiveEffect",
+	"updateActiveEffect",
+	"deleteActiveEffect",
+	"createItem",
+	"updateItem",
+	"deleteItem",
+	"litmActorDataUpdated",
+]) {
+	Hooks.on(hook, (doc) => {
+		for (const app of windows.values()) {
+			if (!app.actor.isOwner) {
+				app.close();
+				continue;
+			}
+			if ([doc?.uuid, doc?.parent?.uuid, doc].includes(app.actor.uuid))
+				refreshHud(app);
+		}
+	});
+}
+Hooks.on("deleteActor", (actor) => {
+	for (const app of windows.values())
+		if (app.actor.uuid === actor.uuid) app.close();
+});
+
+function refreshHud(app) {
+	if (app.creatingEffect && app.section === "tags") return;
+	const editor = app.element?.querySelector(
+		'[contenteditable="plaintext-only"]',
+	);
+	if (editor)
+		editor.addEventListener(
+			"blur",
+			() => {
+				if (app.rendered) app.render();
+			},
+			{ once: true },
+		);
+	else app.render();
+}
+
+Hooks.on("litmRollSelectionUpdated", () => {
+	for (const app of windows.values()) refreshHud(app);
+});

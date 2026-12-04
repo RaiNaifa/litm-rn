@@ -82,6 +82,7 @@ export class HandlebarsPartials {
 		"systems/litm-rn/templates/partials/new-tag.html",
 		"systems/litm-rn/templates/partials/tag.html",
 		"systems/litm-rn/templates/partials/special.html",
+		"systems/litm-rn/templates/partials/rote-list.html",
 		"systems/litm-rn/templates/partials/relationship.html",
 		"systems/litm-rn/templates/apps/parts/reference-image-setting.html",
 		"systems/litm-rn/templates/apps/parts/reference-color-setting.html",

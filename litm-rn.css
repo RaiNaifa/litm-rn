@@ -27,6 +27,7 @@
 @import "./styles/apps/theme-advancement.css";
 @import "./styles/apps/token-tooltip.css";
 @import "./styles/tag-manager.css";
+@import "./styles/apps/character-hud.css";
 @import "./styles/chat/message.css";
 @import "./styles/popout.css";
 @import "./styles/dark.css";

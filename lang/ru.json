@@ -4,6 +4,16 @@
 	"failure": "Провал",
 	"greatness": "Величие",
 	"Litm": {
+		"hud": {
+			"toggle-personal": "Открыть или закрыть HUD назначенного персонажа",
+			"tags": "Теги",
+			"hero": "Герой",
+			"title": "HUD персонажа",
+			"backpack": "Рюкзак",
+			"themes": "Темы",
+			"rotes": "Техники",
+			"notes": "Заметки"
+		},
 		"releaseNotes": {
 			"title": "Legend in the Mist (RN) — Changelog",
 			"close": "Закрыть",

@@ -723,8 +723,8 @@
 		}
 
 		& .litm--tm-status-dot {
-			width: 9px;
-			height: 9px;
+			width: 8px;
+			height: 8px;
 			border-radius: 50%;
 			border: 1px solid var(--litm-color);
 			background: var(--litm-color-primary-bg);

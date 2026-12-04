@@ -324,66 +324,7 @@
 			pointer-events: auto;
 		}
 
-		& .litm--noticed-tags {
-			display: flex;
-			flex-wrap: wrap;
-			align-content: flex-start;
-			gap: 0;
-			margin: 0;
-			padding: 10px 16px;
-			list-style: none;
-			font-family: var(--litm-font-text);
-			font-size: var(--font-size-16);
-			color: var(--litm-color-dust);
 
-			& li {
-				margin: 0;
-				display: inline-flex;
-				align-items: flex-start;
-				gap: 2px;
-				max-width: 100%;
-				min-height: 22px;
-				line-height: 18px;
-			}
-			& .litm--noticed-tag-name {
-				display: block;
-				min-width: 0;
-				min-height: 22px;
-				box-sizing: border-box;
-				padding-block: 2px;
-				overflow-wrap: anywhere;
-			}
-			& mark {
-				display: inline;
-				white-space: normal;
-				box-decoration-break: clone;
-				cursor: grab;
-			}
-			& mark:active {
-				cursor: grabbing;
-			}
-			& .litm--noticed-tag-comma {
-				margin-right: 0.3em;
-			}
-			& button {
-				width: 16px;
-				height: 16px;
-				padding: 0;
-				border: 0;
-				background: none;
-				color: currentcolor;
-				font-size: 10px;
-				opacity: 0.65;
-			}
-			& button:hover {
-				opacity: 1;
-				box-shadow: none;
-			}
-			& [contenteditable="true"] {
-				min-width: 40px;
-				border: 1px solid currentcolor;
-			}
-		}
 	}
 
 	& .litm--card-footer-placeholder {
@@ -2231,5 +2172,66 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 		border-color: rgb(70 48 36 / 45%);
 		background: rgb(239 230 223 / 86%);
 		color: var(--litm-color-text-espresso);
+	}
+}
+
+:is(.litm--character-notes-card, .litm--character-hud) .litm--noticed-tags {
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	gap: 0;
+	margin: 0;
+	padding: 10px 16px;
+	list-style: none;
+	font-family: var(--litm-font-text);
+	font-size: var(--font-size-16);
+	color: var(--litm-color-dust);
+
+	& li {
+		margin: 0;
+		display: inline-flex;
+		align-items: flex-start;
+		gap: 2px;
+		max-width: 100%;
+		min-height: 22px;
+		line-height: 18px;
+	}
+	& .litm--noticed-tag-name {
+		display: block;
+		min-width: 0;
+		min-height: 22px;
+		box-sizing: border-box;
+		padding-block: 2px;
+		overflow-wrap: anywhere;
+	}
+	& mark {
+		display: inline;
+		white-space: normal;
+		box-decoration-break: clone;
+		cursor: grab;
+	}
+	& mark:active {
+		cursor: grabbing;
+	}
+	& .litm--noticed-tag-comma {
+		margin-right: 0.3em;
+	}
+	& button {
+		width: 16px;
+		height: 16px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: currentcolor;
+		font-size: 10px;
+		opacity: 0.65;
+	}
+	& button:hover {
+		opacity: 1;
+		box-shadow: none;
+	}
+	& [contenteditable]:not([contenteditable="false"]) {
+		min-width: 40px;
+		border: 1px solid currentcolor;
 	}
 }
