@@ -2288,11 +2288,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	/**
 	 * Toggle token-tag visibility, adding only non-persistent actors to the scene category.
 	 * @param {string} actorUuid Actor UUID represented by the token.
-	 * @param {{hidden?: boolean}} options Initial player visibility for a newly added scene actor.
+	 * @param {{hidden?: boolean, scene?: Scene, enableOnly?: boolean}} options Target scene, initial hidden state, and whether to preserve existing visibility.
 	 */
-	static async toggleSceneActor(actorUuid, { hidden = false } = {}) {
-		if (!game.user.isGM || !canvas?.ready || !canvas.scene) return;
-		const scene = canvas.scene;
+	static async toggleSceneActor(actorUuid, { hidden = false, scene = canvas.scene, enableOnly = false } = {}) {
+		if (!game.user.isGM || !scene) return;
 		const config = SharedStorage.readSceneConfig(scene);
 		const existing = (config.actors || []).find((a) => a.ref === actorUuid);
 		const tokenTagVisibility = new Set(config.tokenTagVisibility || []);
@@ -2305,6 +2304,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			(selectedFellowshipId &&
 				isFellowshipMember(selectedFellowshipId, actor?.id));
 		const isActive = !!existing || tokenTagVisibility.has(actorUuid);
+		if (enableOnly && isActive) return;
 		let actors;
 		if (isActive) {
 			actors = (config.actors || []).filter((a) => a.ref !== actorUuid);

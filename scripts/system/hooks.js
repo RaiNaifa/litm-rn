@@ -1362,6 +1362,15 @@ export class LitmHooks {
 			LitmHooks.#tokenHudSessionEffects.clear();
 		});
 
+		Hooks.on("createToken", (token) => {
+			if (!game.settings.get("litm-rn", "showNewTokenTags") || game.users.activeGM?.id !== game.user.id || !token.actor) return;
+			return game.litm.TagManager.toggleSceneActor(token.actor.uuid, {
+				scene: token.parent,
+				hidden: token.hidden,
+				enableOnly: true,
+			});
+		});
+
 		Hooks.on("renderTokenHUD", (app, html) => {
 			const el = html;
 			if (!el?.querySelector) return;

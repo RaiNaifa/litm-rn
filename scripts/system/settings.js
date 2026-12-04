@@ -150,6 +150,22 @@ export class LitmSettings {
 				token: "Litm.settings.token",
 			},
 		});
+		game.settings.register("litm-rn", "showNewTokenTags", {
+			name: "Litm.settings.showNewTokenTags",
+			hint: "Litm.settings.showNewTokenTags-hint",
+			scope: "world",
+			config: true,
+			type: Boolean,
+			default: false,
+		});
+		game.settings.register("litm-rn", "compactCharacterSheets", {
+			name: "Litm.settings.compactCharacterSheets",
+			hint: "Litm.settings.compactCharacterSheets-hint",
+			scope: "user",
+			config: true,
+			type: Boolean,
+			default: false,
+		});
 		game.settings.register("litm-rn", "challengeDefaultLayout", {
 			name: "Litm.settings.challenge-default-layout",
 			hint: "Litm.settings.challenge-default-layout-hint",
@@ -177,6 +193,24 @@ export class LitmSettings {
 			config: true,
 			type: Boolean,
 			default: false,
+		});
+		game.settings.register("litm-rn", "hideTagRibbon", {
+			name: "Litm.settings.hideTagRibbon",
+			hint: "Litm.settings.hideTagRibbon-hint",
+			scope: "user",
+			config: true,
+			type: Boolean,
+			default: false,
+			onChange: () => ui.combat?.render(),
+		});
+		game.settings.register("litm-rn", "disableTokenHuds", {
+			name: "Litm.settings.disableTokenHuds",
+			hint: "Litm.settings.disableTokenHuds-hint",
+			scope: "user",
+			config: true,
+			type: Boolean,
+			default: false,
+			onChange: () => Hooks.callAll("litmTokenHudSettingChanged"),
 		});
 		game.settings.register("litm-rn", "defaultActorType", {
 			name: "Litm.settings.default-actor-type",

@@ -645,6 +645,11 @@ function createRibbon(host, manager) {
 
 /** Refresh the canvas ribbon from the sidebar manager's permission-filtered context. */
 export function updateTagRibbon(manager, context) {
+	if (game.settings.get("litm-rn", "hideTagRibbon")) {
+		ribbon?.dispose();
+		ribbon = undefined;
+		return;
+	}
 	const host = document.querySelector("#ui-middle #ui-top");
 	if (!host) return;
 	if (ribbon?.root.parentElement !== host) {

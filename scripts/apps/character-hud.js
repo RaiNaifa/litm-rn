@@ -490,12 +490,13 @@ function syncSelection(token) {
 		const selected = token?.controlled
 			? token
 			: canvas.tokens?.controlled.at(-1);
-		if (supportsHud(selected?.actor))
+		if (!game.settings.get("litm-rn", "disableTokenHuds") && supportsHud(selected?.actor))
 			openCharacterHud(selected.actor, true);
 		else hideSharedHud();
 	});
 }
 Hooks.on("controlToken", syncSelection);
+Hooks.on("litmTokenHudSettingChanged", () => syncSelection());
 Hooks.on("canvasReady", () => syncSelection());
 Hooks.on("canvasTearDown", () => {
 	cancelAnimationFrame(frame);

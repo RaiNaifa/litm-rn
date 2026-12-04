@@ -1281,6 +1281,13 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			typeof renderOptions === "boolean"
 				? { ...legacyOptions, force: renderOptions }
 				: renderOptions;
+		if (!this.rendered) {
+			this.#compact = game.settings.get("litm-rn", "compactCharacterSheets");
+			options.position = {
+				...options.position,
+				width: this.#compact ? 400 : (options.position?.width ?? CharacterSheet.DEFAULT_OPTIONS.position.width),
+			};
+		}
 		if (this.rendered && options.renderContext && !options.litmScheduled) {
 			const type = options.renderContext;
 			const parts = /ActiveEffect$/.test(type)
