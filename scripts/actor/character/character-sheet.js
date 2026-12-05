@@ -35,6 +35,8 @@ const TextEditor = foundry.applications.ux.TextEditor.implementation;
 const FilePicker = foundry.applications.apps.FilePicker.implementation;
 
 export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
+	static #compactSize = { width: 400, height: 650 };
+
 	static DEFAULT_OPTIONS = {
 		classes: ["litm", "litm--character"],
 		position: {
@@ -1289,7 +1291,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			this.#compact = game.settings.get("litm-rn", "compactCharacterSheets");
 			options.position = {
 				...options.position,
-				width: this.#compact ? 400 : (options.position?.width ?? CharacterSheet.DEFAULT_OPTIONS.position.width),
+				width: options.position?.width ?? CharacterSheet.DEFAULT_OPTIONS.position.width,
+				...(this.#compact ? CharacterSheet.#compactSize : {}),
 			};
 		}
 		if (this.rendered && options.renderContext && !options.litmScheduled) {
@@ -1606,7 +1609,6 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				this.#addArchivedStory();
 				break;
 			case "toggle-compact": {
-				const fullWidth = CharacterSheet.DEFAULT_OPTIONS.position.width;
 				this.#compact = !this.#compact;
 				this.element.classList.toggle("litm--character-compact", this.#compact);
 				t.setAttribute("aria-pressed", String(this.#compact));
@@ -1615,9 +1617,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				notesButton.dataset.click = this.#compact ? "open" : "toggle-notes-card";
 				notesButton.dataset.tooltip = label;
 				notesButton.setAttribute("aria-label", label);
-				this.setPosition({
-					width: this.#compact ? 400 : fullWidth,
-				});
+				this.setPosition({ ...(this.#compact ? CharacterSheet.#compactSize : CharacterSheet.DEFAULT_OPTIONS.position) });
 				break;
 			}
 			case "toggle-notes-card":

@@ -318,7 +318,7 @@
 	& .litm--character-backpack-card.litm--character-notes-card {
 		width: 290px;
 		min-width: 290px;
-		height: 549px;
+		height: calc(549px - var(--litm-card-height-reduction, 0px));
 		right: auto;
 		left: -470px;
 		top: 263px;
@@ -413,7 +413,7 @@
 		position: absolute;
 		right: 23.75rem;
 		top: 0;
-		height: 500px;
+		height: calc(500px - var(--litm-card-height-reduction, 0px));
 		width: 280px;
 		pointer-events: none;
 		scale: 0.75;
@@ -724,7 +724,7 @@
 		width: 290px;
 		/* height: 36.25rem; */
 		height: 520px;
-		height: 530px;
+		height: calc(530px - var(--litm-card-height-reduction, 0px));
 		scale: 0.75;
 		border-radius: 5px;
 		transition: scale 0.13s;
@@ -750,7 +750,7 @@
 			width: 280px;
 			/* min-width: 16.25rem; */
 			/* height: 30rem; */
-			height: 500px;
+			height: calc(500px - var(--litm-card-height-reduction, 0px));
 
 			&.litm--character-fellowship-empty {
 				& .litm--theme-background {
@@ -2209,6 +2209,7 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 
 	&.litm--character-compact {
 		--litm-lower-row-lift: 40px;
+		--litm-card-height-reduction: 50px;
 
 		& .litm--character-roll-shadow { translate: 0 calc(-1 * var(--litm-lower-row-lift)); }
 		& .litm--compact-toggle i::before { content: "\f065"; }
@@ -2216,8 +2217,8 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 			& .litm--notes-card-tab-chevron { display: none; }
 			& i { display: inline-block; font-size: 16px; color: #d4a75e; }
 		}
-		& .litm--character-hero { right: 172px; }
-		& .litm--character-backpack-card { right: 68px; }
+		& .litm--character-hero { right: 155px; }
+		& .litm--character-backpack-card { right: 60px; }
 		& .litm--character-theme.litm--character-fellowship { right: -35px; }
 
 		& .litm--character-backpack-card.litm--character-notes-card {
@@ -2230,11 +2231,11 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 		}
 
 		& .litm--character-themes {
-			left: -151px;
-			bottom: calc(380px + var(--litm-lower-row-lift));
-			& > .litm--character-theme:nth-child(2) { left: 104px; }
-			& > .litm--character-theme:nth-child(3) { left: 208px; }
-			& > .litm--character-theme:nth-child(4) { left: 312px; }
+			left: -155px;
+			bottom: calc(380px + var(--litm-lower-row-lift) - var(--litm-card-height-reduction));
+			& > .litm--character-theme:nth-child(2) { left: 100px; }
+			& > .litm--character-theme:nth-child(3) { left: 200px; }
+			& > .litm--character-theme:nth-child(4) { left: 300px; }
 		}
 
 		& button.litm--character-rotes-tab[data-click="open"] {
@@ -2250,7 +2251,7 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 
 @media (prefers-reduced-motion: no-preference) {
 	.litm.litm--character:not(.minimized) {
-		transition: width 0.3s ease;
+		transition: width 0.3s ease, height 0.3s ease;
 
 		& .litm--character-roll-shadow { transition: translate 0.3s ease; }
 

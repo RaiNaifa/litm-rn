@@ -481,7 +481,7 @@
 	flex-direction: column;
 	width: 280px;
 	min-width: 260px;
-	height: 500px;
+	height: calc(500px - var(--litm-card-height-reduction, 0px));
 	padding: 0;
 	outline: none;
 	box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
