@@ -2097,6 +2097,20 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			fellowshipId,
 			fellowshipItem,
 		);
+		for (const tag of [
+			...flatSelectedTags,
+			...groupSelected.heroes.flatMap((hero) => hero.tags),
+			...groupSelected.fellowship,
+			...groupSelected.story,
+		]) {
+			const allowed = tag.states.split(",");
+			const direction = tag.state === "burned" ? "positive" : tag.state;
+			tag.nextDirection = direction === "negative" ? "positive" : "negative";
+			tag.canSwitchDirection = tag._canRemove !== false && !!direction && allowed.includes(tag.nextDirection);
+			tag.showBurn = direction === "positive" && allowed.includes("burned");
+			tag.enableState = this.#statesForType(tag.type, false, tag.isHindering, tag.isCrispy).state;
+		}
+
 
 		// ── Group tab warnings ──
 		let groupWarning = "";
@@ -2426,6 +2440,22 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 					}
 				});
 			});
+
+		form.querySelectorAll("[data-tag-state]").forEach((button) => {
+			button.addEventListener("click", () => {
+				const tag = button.closest(".litm--roll-tag");
+				const { id, ref, selectionActorId, selectionKind } = tag.dataset;
+				const state = button.dataset.tagState;
+				if (selectionKind === "gm") {
+					if (game.user.isGM)
+						game.litm.gmAddTagToRoll(getActorFellowshipId(this.actor), ref, id, state);
+				} else {
+					const actorId = selectionActorId || this.actorId;
+					if (selectionActorId && !game.user.isGM && !game.actors.get(actorId)?.isOwner) return;
+					game.litm.addTagToRoll(this.#selectionOwner(actorId), ref, id, state);
+				}
+			});
+		});
 
 		// Tag click → cycle state
 		form.querySelectorAll("[data-click='cycle-tag']").forEach((el) => {

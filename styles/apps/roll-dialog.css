@@ -757,9 +757,9 @@ body.theme-dark .litm.litm--roll {
 		align-content: flex-start;
 		align-items: flex-start;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: 2px 4px;
 		overflow-y: auto;
-		padding: var(--litm-space-2);
+		padding: var(--litm-space-1) var(--litm-space-2);
 		background: rgba(0, 0, 0, 0.2);
 		border-bottom: 2px solid var(--litm-color-muted-bg);
 	}
@@ -1246,18 +1246,79 @@ body.theme-dark .litm.litm--roll {
 		}
 
 		& .litm--roll-tag-name {
+			font-family: var(--litm-font-text) !important;
 			min-width: 0;
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
 		}
 
+		& .litm--tag-control,
+		& .litm--tag-toggle {
+			min-height: 0;
+			min-width: 0;
+			height: 16px;
+			padding: 0;
+			margin: 0;
+			border: 0;
+			background: transparent;
+			color: inherit;
+			font: inherit;
+			line-height: 1;
+			box-shadow: none;
+		}
+
+		&:has(> .litm--tag-toggle) {
+			height: 20px;
+		}
+
+		& .litm--tag-control,
+		& .litm--roll-tag-remove {
+			width: 18px;
+			height: 18px;
+			min-height: 18px;
+			flex: 0 0 18px;
+			box-sizing: border-box;
+		}
+
+		& .litm--tag-control:enabled {
+			border-radius: 4px;
+			background: rgb(0 0 0 / 10%);
+			box-shadow: inset 0 0 0 1px rgb(0 0 0 / 16%);
+		}
+
+		& .litm--tag-control:enabled:is(:hover, :focus-visible) {
+			background: rgb(255 246 216 / 75%);
+			box-shadow: inset 0 0 0 1px rgb(93 43 23 / 70%);
+		}
+
+		& .litm--tag-control img {
+			transition: transform 120ms ease-out, filter 120ms ease-out;
+		}
+
+		& .litm--tag-control[aria-pressed="true"] img {
+			filter: drop-shadow(0 0 2px rgb(225 61 27 / 75%));
+		}
+
+		& .litm--tag-control:enabled:is(:hover, :focus-visible) img {
+			transform: scale(1.1);
+			filter: drop-shadow(0 0 1.5px rgb(113 47 17 / 75%));
+		}
+
+		& .litm--tag-control[aria-pressed="true"]:enabled:is(:hover, :focus-visible) img {
+			filter: drop-shadow(0 0 2.5px rgb(225 61 27 / 85%));
+		}
+
+		& .litm--tag-toggle:enabled:is(:hover, :focus-visible) {
+			text-decoration: none;
+			color: #651e10;
+			text-shadow: 0 0 2px rgb(176 76 25 / 55%);
+		}
+
 		& .litm--roll-tag-remove {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 16px;
-			height: 16px;
 			padding: 0;
 			border: 0;
 			background: transparent;
@@ -1853,7 +1914,7 @@ body.theme-dark .litm.litm--roll {
 		grid-column: 1 / -1;
 		width: 100%;
 		margin: auto;
-		padding-inline: var(--litm-space-2);
+		padding: var(--litm-space-2);
 		text-align: center;
 		font-family: var(--litm-font-text);
 		font-size: var(--font-size-16);

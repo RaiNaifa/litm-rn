@@ -1,6 +1,17 @@
 {{#*inline 'tagBlock' tag}}
 <div class="litm--roll-tag {{#if tag.type}}litm--roll-tag-type-{{tag.type}}{{/if}} {{tag._mightValClass}} {{#if tag.isScratched}}litm--scratched{{/if}} {{#if tag.isCrispy}}litm--crispy{{/if}} {{#if tag.isPrivate}}litm--private{{/if}} {{#if tag.state}}litm--selected litm--state-{{tag.state}}{{else}}litm--unselected{{/if}}"
-	data-click="cycle-tag" data-id="{{tag.id}}" data-ref="{{tag._ref}}" data-selection-actor-id="{{tag._selectionActorId}}" data-selection-kind="{{tag._selectionKind}}" data-tooltip="{{ifThen tag.displayName tag.displayName tag.name}}{{#if tag.value}} ({{tag.value}}){{/if}}" role="button" tabindex="0">
+	{{#unless selectedView}}data-click="cycle-tag" role="button" tabindex="0"{{/unless}} data-id="{{tag.id}}" data-ref="{{tag._ref}}" data-selection-actor-id="{{tag._selectionActorId}}" data-selection-kind="{{tag._selectionKind}}" {{#unless selectedView}}data-tooltip="{{ifThen tag.displayName tag.displayName tag.name}}{{#if tag.value}} ({{tag.value}}){{/if}}"{{/unless}}>
+	{{#if selectedView}}
+		<button type="button" class="litm--roll-tag-icon litm--tag-control" data-tag-state="{{tag.nextDirection}}" {{#if tag.canSwitchDirection}}data-tooltip="{{localize 'Litm.ui.switch-tag-state'}}"{{/if}} aria-label="{{localize 'Litm.ui.switch-tag-state'}}" {{#unless tag.canSwitchDirection}}disabled{{/unless}}>
+			{{#if (eq tag.state 'negative')}}<img src="systems/litm-rn/assets/media/icons/weakness-marker-litm_active.svg" alt="-">
+			{{else if tag.state}}<img src="systems/litm-rn/assets/media/icons/weakness-marker-litm_inactive.svg" alt="+">
+			{{else}}<img src="systems/litm-rn/assets/media/icons/litm-att-empty-full.svg" alt="">{{/if}}
+		</button>
+		{{#if tag.showBurn}}<button type="button" class="litm--roll-tag-icon litm--tag-control" data-tag-state="{{ifThen (eq tag.state 'burned') 'positive' 'burned'}}" {{#unless (eq tag._canRemove false)}}data-tooltip="{{localize 'Litm.ui.tag-burn'}}"{{/unless}} aria-label="{{localize 'Litm.ui.tag-burn'}}" aria-pressed="{{ifThen (eq tag.state 'burned') 'true' 'false'}}" {{#if (eq tag._canRemove false)}}disabled{{/if}}>
+			<img src="systems/litm-rn/assets/media/{{ifThen (eq tag.state 'burned') 'burn' 'burn-empty'}}.svg" alt="">
+		</button>{{/if}}
+		<button type="button" class="litm--roll-tag-name litm--tag-toggle" data-tooltip="{{ifThen tag.displayName tag.displayName tag.name}}{{#if tag.value}} ({{tag.value}}){{/if}}" data-tag-state="{{#unless tag.state}}{{tag.enableState}}{{/unless}}" aria-pressed="{{ifThen tag.state 'true' 'false'}}" {{#if (eq tag._canRemove false)}}disabled{{/if}}>{{ifThen tag.displayName tag.displayName tag.name}}</button>
+	{{else}}
 	{{#unless catalog}}<span class="litm--roll-tag-icon">
 		{{#if (eq tag.state 'positive')}}<img src="systems/litm-rn/assets/media/icons/weakness-marker-litm_inactive.svg" alt="+" />
 		{{else if (eq tag.state 'negative')}}<img src="systems/litm-rn/assets/media/icons/weakness-marker-litm_active.svg" alt="-" />
@@ -8,6 +19,7 @@
 		{{else}}<img src="systems/litm-rn/assets/media/icons/litm-att-empty-full.svg" alt="" />{{/if}}
 	</span>{{/unless}}
 	<span class="litm--roll-tag-name">{{ifThen tag.displayName tag.displayName tag.name}}</span>
+	{{/if}}
 	{{#if (eq tag.type 'status')}}{{#if tag.value}}<span class="litm--roll-tag-status-val">{{tag.value}}</span>{{/if}}{{/if}}
 	{{#if (eq tag.type 'might')}}{{#if tag._mightIconUrl}}<span class="litm--roll-tag-might-icon" style="background-image:url({{tag._mightIconUrl}})"></span>{{/if}}{{/if}}
 	{{#if tag.isPermanent}}<i class="litm--roll-tag-permanent-icon fas fa-infinity" data-tooltip="{{localize 'Litm.tags.isPermanent'}}"></i>{{/if}}
