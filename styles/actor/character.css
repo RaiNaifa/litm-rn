@@ -299,7 +299,9 @@
 			transform: translateY(-1px);
 		}
 
-		& i { display: none; }
+		& i {
+			display: none;
+		}
 
 		& .litm--notes-card-tab-chevron {
 			width: 9px;
@@ -333,8 +335,6 @@
 			opacity: 1;
 			pointer-events: auto;
 		}
-
-
 	}
 
 	& .litm--card-footer-placeholder {
@@ -2211,15 +2211,31 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 		--litm-lower-row-lift: 40px;
 		--litm-card-height-reduction: 50px;
 
-		& .litm--character-roll-shadow { translate: 0 calc(-1 * var(--litm-lower-row-lift)); }
-		& .litm--compact-toggle i::before { content: "\f065"; }
-		& button.litm--notes-card-tab[data-click] {
-			& .litm--notes-card-tab-chevron { display: none; }
-			& i { display: inline-block; font-size: 16px; color: #d4a75e; }
+		& .litm--character-roll-shadow {
+			translate: 0 calc(-1 * var(--litm-lower-row-lift));
 		}
-		& .litm--character-hero { right: 155px; }
-		& .litm--character-backpack-card { right: 60px; }
-		& .litm--character-theme.litm--character-fellowship { right: -35px; }
+		& .litm--compact-toggle i::before {
+			content: "\f065";
+		}
+		& button.litm--notes-card-tab[data-click] {
+			& .litm--notes-card-tab-chevron {
+				display: none;
+			}
+			& i {
+				display: inline-block;
+				font-size: 16px;
+				color: #d4a75e;
+			}
+		}
+		& .litm--character-hero {
+			right: 155px;
+		}
+		& .litm--character-backpack-card {
+			right: 60px;
+		}
+		& .litm--character-theme.litm--character-fellowship {
+			right: -35px;
+		}
 
 		& .litm--character-backpack-card.litm--character-notes-card {
 			left: -255px;
@@ -2232,17 +2248,32 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 
 		& .litm--character-themes {
 			left: -155px;
-			bottom: calc(380px + var(--litm-lower-row-lift) - var(--litm-card-height-reduction));
-			& > .litm--character-theme:nth-child(2) { left: 100px; }
-			& > .litm--character-theme:nth-child(3) { left: 200px; }
-			& > .litm--character-theme:nth-child(4) { left: 300px; }
+			bottom: calc(
+				380px +
+				var(--litm-lower-row-lift) -
+				var(--litm-card-height-reduction)
+			);
+			& > .litm--character-theme:nth-child(2) {
+				left: 100px;
+			}
+			& > .litm--character-theme:nth-child(3) {
+				left: 200px;
+			}
+			& > .litm--character-theme:nth-child(4) {
+				left: 300px;
+			}
 		}
 
 		& button.litm--character-rotes-tab[data-click="open"] {
 			display: none;
 		}
 
-		& :is(.litm--character-theme, .litm--character-backpack-card, .litm--character-hero):is(:hover, :focus-within, .hovered, .litm--tag-context-open) {
+		&
+			:is(
+				.litm--character-theme,
+				.litm--character-backpack-card,
+				.litm--character-hero
+			):is(:hover, :focus-within, .hovered, .litm--tag-context-open) {
 			z-index: 6;
 			scale: 1;
 		}
@@ -2253,9 +2284,16 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 	.litm.litm--character:not(.minimized) {
 		transition: width 0.3s ease, height 0.3s ease;
 
-		& .litm--character-roll-shadow { transition: translate 0.3s ease; }
+		& .litm--character-roll-shadow {
+			transition: translate 0.3s ease;
+		}
 
-		& :is(.litm--character-hero, .litm--character-fellowship, .litm--character-backpack-card) {
+		&
+			:is(
+				.litm--character-hero,
+				.litm--character-fellowship,
+				.litm--character-backpack-card
+			) {
 			transition: right 0.3s ease, scale 0.13s;
 		}
 
@@ -2268,12 +2306,16 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 		}
 
 		& .litm--character-backpack-card.litm--character-notes-card {
-			transition: left 0.3s ease, top 0.3s ease, translate 0.3s ease, opacity 0.2s ease, scale 0.13s;
+			transition: left 0.3s ease, top 0.3s ease, translate 0.3s ease, opacity
+				0.2s ease, scale 0.13s;
 		}
 	}
 }
 
-:is(.litm--character-tag-menu, .litm.litm--story-theme .litm--story-status-row) {
+:is(
+		.litm--character-tag-menu,
+		.litm.litm--story-theme .litm--story-status-row
+	) {
 	& .litm--tag-menu-values {
 		display: flex;
 		align-items: center;

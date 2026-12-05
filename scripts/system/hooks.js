@@ -103,9 +103,13 @@ export class LitmHooks {
 				item.parent ||
 				item.pack ||
 				game.users.activeGM?.id !== game.user.id
-			) return;
+			)
+				return;
 			const updates = game.actors
-				.filter((actor) => actor.type === "character" && actor.system.fellowshipId === item.id)
+				.filter(
+					(actor) =>
+						actor.type === "character" && actor.system.fellowshipId === item.id,
+				)
 				.map((actor) => ({ _id: actor.id, "system.fellowshipId": null }));
 			if (updates.length) Actor.updateDocuments(updates).catch(console.error);
 		});
@@ -1032,7 +1036,10 @@ export class LitmHooks {
 				message.speaker?.actor;
 			const actor =
 				game.actors.get(actorId) ?? message.actor ?? message.rolls?.[0]?.actor;
-			const gm = message.rolls?.[0]?.options?.isGroup && message.author?.isGM ? message.author : null;
+			const gm =
+				message.rolls?.[0]?.options?.isGroup && message.author?.isGM
+					? message.author
+					: null;
 			const portraitSrc = gm ? gm.avatar : actor?.img;
 			if (!portraitSrc) return;
 
@@ -1104,7 +1111,9 @@ export class LitmHooks {
 				(token) => token.visible && token.bounds?.contains(x, y),
 			);
 			if (!droppedToken) return;
-			const targetTokens = droppedToken.controlled ? canvas.tokens.controlled : [droppedToken];
+			const targetTokens = droppedToken.controlled
+				? canvas.tokens.controlled
+				: [droppedToken];
 
 			const actors = [
 				...new Map(
@@ -1366,7 +1375,12 @@ export class LitmHooks {
 		});
 
 		Hooks.on("createToken", (token) => {
-			if (!game.settings.get("litm-rn", "showNewTokenTags") || game.users.activeGM?.id !== game.user.id || !token.actor) return;
+			if (
+				!game.settings.get("litm-rn", "showNewTokenTags") ||
+				game.users.activeGM?.id !== game.user.id ||
+				!token.actor
+			)
+				return;
 			return game.litm.TagManager.toggleSceneActor(token.actor.uuid, {
 				scene: token.parent,
 				hidden: token.hidden,

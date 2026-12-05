@@ -13,7 +13,8 @@ export class KeyBindings {
 			editable: [{ key: "KeyN" }],
 			onDown: () => {
 				const actor = game.user.character;
-				if (actor?.type === "character" && actor.isOwner) togglePersonalHud(actor);
+				if (actor?.type === "character" && actor.isOwner)
+					togglePersonalHud(actor);
 				else ui.notifications.warn(t("Litm.ui.warn-no-character"));
 				return true;
 			},
@@ -45,7 +46,9 @@ export class KeyBindings {
 				},
 			],
 			onDown: () => {
-				const actor = canvas?.tokens?.controlled?.find((token) => token.actor?.type === "character")?.actor;
+				const actor = canvas?.tokens?.controlled?.find(
+					(token) => token.actor?.type === "character",
+				)?.actor;
 				if (actor && (game.user.isGM || actor.isOwner)) {
 					return actor.sheet.renderRollDialog({ toggle: true });
 				}

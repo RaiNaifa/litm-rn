@@ -1,12 +1,10 @@
-import { storyStatuses } from "../../item/storytheme/statuses.js";
-import { moveBackpackTag } from "./backpack-tags.js";
-import { openCharacterHud } from "../../apps/character-hud.js";
-import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { AvatarPositionApp } from "../../apps/avatar-position.js";
 import { requestBackgroundRender } from "../../apps/background-render.js";
+import { openCharacterHud } from "../../apps/character-hud.js";
 import { FellowshipAdvancementApp } from "../../apps/fellowship-advancement.js";
 import { HeroCreationApp } from "../../apps/hero-creation.js";
 import { PromiseFulfillmentApp } from "../../apps/promise-fulfillment.js";
+import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { ThemeAdvancementApp } from "../../apps/theme-advancement.js";
 import { cloneCollection } from "../../data/keyed-collections.js";
 import {
@@ -14,6 +12,7 @@ import {
 	confirmTagRoteRemoval,
 	getActiveRoteTagIdsForActor,
 } from "../../item/rote/rote-links.js";
+import { storyStatuses } from "../../item/storytheme/statuses.js";
 import { reconcileLiveDOM } from "../../mixins/live-dom.js";
 import { createPrivate } from "../../system/private-creation.js";
 import { SharedStorage } from "../../system/shared-storage.js";
@@ -29,6 +28,7 @@ import {
 	getOwningWindow,
 	localize as t,
 } from "../../utils.js";
+import { moveBackpackTag } from "./backpack-tags.js";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
@@ -46,7 +46,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		window: { resizable: false },
 		form: { submitOnChange: true },
 		actions: {
-			openCharacterHud() { return openCharacterHud(this.actor); },
+			openCharacterHud() {
+				return openCharacterHud(this.actor);
+			},
 			editImage: CharacterSheet.#onEditImage,
 			sendQuintessence: CharacterSheet.#onSendQuintessence,
 			configureAvatarPosition: CharacterSheet.#onConfigureAvatarPosition,
@@ -380,7 +382,12 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	_getHeaderControls() {
 		return [
 			...super._getHeaderControls(),
-			{ action: "openCharacterHud", icon: "fas fa-id-card", label: "Litm.hud.title", ownership: "OWNER" },
+			{
+				action: "openCharacterHud",
+				icon: "fas fa-id-card",
+				label: "Litm.hud.title",
+				ownership: "OWNER",
+			},
 			{
 				action: "configureAvatarPosition",
 				icon: "fas fa-image",
@@ -1291,7 +1298,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			this.#compact = game.settings.get("litm-rn", "compactCharacterSheets");
 			options.position = {
 				...options.position,
-				width: options.position?.width ?? CharacterSheet.DEFAULT_OPTIONS.position.width,
+				width:
+					options.position?.width ??
+					CharacterSheet.DEFAULT_OPTIONS.position.width,
 				...(this.#compact ? CharacterSheet.#compactSize : {}),
 			};
 		}
@@ -1613,11 +1622,19 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				this.element.classList.toggle("litm--character-compact", this.#compact);
 				t.setAttribute("aria-pressed", String(this.#compact));
 				const notesButton = this.element.querySelector(".litm--notes-card-tab");
-				const label = game.i18n.localize(this.#compact ? "Litm.rote.window-title" : "Litm.other.notes");
-				notesButton.dataset.click = this.#compact ? "open" : "toggle-notes-card";
+				const label = game.i18n.localize(
+					this.#compact ? "Litm.rote.window-title" : "Litm.other.notes",
+				);
+				notesButton.dataset.click = this.#compact
+					? "open"
+					: "toggle-notes-card";
 				notesButton.dataset.tooltip = label;
 				notesButton.setAttribute("aria-label", label);
-				this.setPosition({ ...(this.#compact ? CharacterSheet.#compactSize : CharacterSheet.DEFAULT_OPTIONS.position) });
+				this.setPosition({
+					...(this.#compact
+						? CharacterSheet.#compactSize
+						: CharacterSheet.DEFAULT_OPTIONS.position),
+				});
 				break;
 			}
 			case "toggle-notes-card":
@@ -1898,7 +1915,13 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
 	/** Open the character tag menu from a HUD control. */
 	openHudTagMenu(event, edit) {
-		if (this.actor.isOwner) this.#openTagContextMenu(event, event.currentTarget.dataset.id, event.currentTarget, edit);
+		if (this.actor.isOwner)
+			this.#openTagContextMenu(
+				event,
+				event.currentTarget.dataset.id,
+				event.currentTarget,
+				edit,
+			);
 	}
 
 	/** Apply the sheet roll-selection rules to a HUD tag. */
@@ -1907,9 +1930,12 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	}
 
 	#openTagContextMenu(event, id, trigger, edit = null) {
-		const archived = trigger.hasAttribute("data-archive-tag")
-			&& this.system.backpackArchive.find(tag => tag.id === id);
-		const resolved = archived ? { kind: "archive", tag: archived } : this.#findCharacterTag(id);
+		const archived =
+			trigger.hasAttribute("data-archive-tag") &&
+			this.system.backpackArchive.find((tag) => tag.id === id);
+		const resolved = archived
+			? { kind: "archive", tag: archived }
+			: this.#findCharacterTag(id);
 		if (!resolved) return;
 		const doc = getOwningDocument(trigger);
 		const win = getOwningWindow(trigger);
@@ -1951,11 +1977,19 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
 		if (resolved.kind === "archive") {
 			addOption(t("Litm.ui.to-backpack"), "fa-solid fa-backpack", () =>
-				moveBackpackTag(this.actor, id, false));
-			addOption(t("Litm.ui.move-to-tracking-cards"), "fa-solid fa-arrow-right-to-bracket", () =>
-				this.#moveBackpackTagToTracking(resolved.tag, "backpackArchive"));
-			addOption(t("Litm.ui.remove"), "fa-solid fa-trash", () =>
-				this.#removeCharacterTag(resolved), { separator: true });
+				moveBackpackTag(this.actor, id, false),
+			);
+			addOption(
+				t("Litm.ui.move-to-tracking-cards"),
+				"fa-solid fa-arrow-right-to-bracket",
+				() => this.#moveBackpackTagToTracking(resolved.tag, "backpackArchive"),
+			);
+			addOption(
+				t("Litm.ui.remove"),
+				"fa-solid fa-trash",
+				() => this.#removeCharacterTag(resolved),
+				{ separator: true },
+			);
 		} else {
 			if (resolved.kind === "effect") {
 				addOption(t("Litm.ui.edit-effect"), "fa-solid fa-pen", () =>
@@ -1973,7 +2007,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				() => this.#toggleTagPrivate(resolved),
 			);
 
-			this.appendRollShareOptions(menu, resolved, () => this.#closeTagContextMenu());
+			this.appendRollShareOptions(menu, resolved, () =>
+				this.#closeTagContextMenu(),
+			);
 
 			const isBurnedInRoll = [
 				...(game.litm?.rollSelection?.get(this.actor.id)?.values() || []),
@@ -2032,7 +2068,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			}
 			if (resolved.kind === "backpack")
 				addOption(t("Litm.ui.to-archive"), "fa-solid fa-box-archive", () =>
-					moveBackpackTag(this.actor, id, true));
+					moveBackpackTag(this.actor, id, true),
+				);
 			if (resolved.kind === "backpack" && !resolved.tag.isScratched) {
 				addOption(
 					t("Litm.ui.move-to-tracking-cards"),
@@ -2058,7 +2095,6 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 					() => this.#deleteEffectTag(resolved.tag.id),
 					{ separator: true },
 				);
-
 		}
 
 		doc.body.append(menu);
@@ -2165,7 +2201,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		};
 		let markup = `[@${isWeakness ? "tw" : "t"} ${tag.name}]`;
 		if (tag.type === "status") {
-			const tier = Array.isArray(tag.values) ? tag.values.findLastIndex(Boolean) + 1 : Number(tag.value) || 0;
+			const tier = Array.isArray(tag.values)
+				? tag.values.findLastIndex(Boolean) + 1
+				: Number(tag.value) || 0;
 			markup = `[@s ${tag.name}-${tier}]`;
 		}
 		const enrichedTag = await TextEditor.enrichHTML(markup, { async: true });
@@ -2210,7 +2248,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	async #moveBackpackTagToTracking(tag, field = "backpackTags") {
 		const tags = cloneCollection(this.system[field] ?? []);
 		const index = tags.findIndex((entry) => entry.id === tag.id);
-		if (index < 0 || (field === "backpackTags" && tags[index].isScratched)) return;
+		if (index < 0 || (field === "backpackTags" && tags[index].isScratched))
+			return;
 		const [movedTag] = tags.splice(index, 1);
 		const linkedEffect = this.actor.effects.get(movedTag.id);
 		if (linkedEffect) {
@@ -2240,17 +2279,18 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				},
 			]);
 		}
-		await this.actor.update(
-			{ [`system.${field}`]: tags },
-			{ validate: false },
-		);
+		await this.actor.update({ [`system.${field}`]: tags }, { validate: false });
 		game.litm?.removeTagFromAllRolls?.(tag.id);
 		Hooks.callAll("litmActorDataUpdated", this.actor.uuid);
 	}
 
 	moveEffectToBackpack(id) {
 		const resolved = this.#findCharacterTag(id);
-		if (this.actor.isOwner && resolved?.kind === "effect" && resolved.tag.type === "tag")
+		if (
+			this.actor.isOwner &&
+			resolved?.kind === "effect" &&
+			resolved.tag.type === "tag"
+		)
 			return this.#moveEffectTagToBackpack(resolved);
 	}
 
@@ -3095,9 +3135,13 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		const id = t.dataset.id;
 		const selected = Boolean(t.closest("[data-selected]"));
 
-		const item = t.dataset.storyItem ? this.actor.items.get(t.dataset.storyItem) : null;
+		const item = t.dataset.storyItem
+			? this.actor.items.get(t.dataset.storyItem)
+			: null;
 		const resolved = item ? null : this.#findCharacterTag(id);
-		let tag = item ? storyStatuses(item).find((entry) => entry.id === id) : resolved?.tag;
+		let tag = item
+			? storyStatuses(item).find((entry) => entry.id === id)
+			: resolved?.tag;
 
 		// Try to find tag in allTags (items/effects)
 		if (!tag) {
@@ -3125,9 +3169,16 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		if (selected) {
 			game.litm?.removeTagFromActorRoll?.(this.actor.id, id);
 		} else {
-			const ref =
-				item ? t.dataset.ref : resolved?.kind === "fellowship" ? "fellowship" : this.actor.uuid;
-			const state = game.user.isGM ? (isWeakness ? "negative" : "positive") : await RollTargetPopup.playerState(event, tag);
+			const ref = item
+				? t.dataset.ref
+				: resolved?.kind === "fellowship"
+					? "fellowship"
+					: this.actor.uuid;
+			const state = game.user.isGM
+				? isWeakness
+					? "negative"
+					: "positive"
+				: await RollTargetPopup.playerState(event, tag);
 			if (!state) return;
 			game.litm?.addTagToRoll?.(this.actor.id, ref, id, state);
 		}

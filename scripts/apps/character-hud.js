@@ -1,15 +1,18 @@
-import { storyStatuses } from "../item/storytheme/statuses.js";
 import { createBackpackEffect } from "../actor/character/backpack-tags.js";
-import { createPrivate } from "../system/private-creation.js";
 import { cloneCollection } from "../data/keyed-collections.js";
 import { bindRoteCards, getActorRotes } from "../item/rote/rote-launcher.js";
+import { storyStatuses } from "../item/storytheme/statuses.js";
+import { createPrivate } from "../system/private-creation.js";
 
-const { ApplicationV2, HandlebarsApplicationMixin } =
-	foundry.applications.api;
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const sections = ["tags", "themes", "backpack", "hero", "notes", "rotes"];
 const challengeSections = ["tags", "threats", "specials", "details"];
-const challengeLabels = { threats: "Litm.hud.threats", specials: "Litm.other.specials" };
-const supportsHud = (actor) => actor?.isOwner && ["character", "challenge"].includes(actor.type);
+const challengeLabels = {
+	threats: "Litm.hud.threats",
+	specials: "Litm.other.specials",
+};
+const supportsHud = (actor) =>
+	actor?.isOwner && ["character", "challenge"].includes(actor.type);
 const windows = new Map();
 const sharedHudId = "litm-token-hud";
 const sharedSectionByActorType = new Map();
@@ -31,7 +34,9 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 	backpackArchive = false;
 
 	get title() {
-		return game.i18n.localize(key(this.actor?.type === "challenge" ? "challenge-title" : "title"));
+		return game.i18n.localize(
+			key(this.actor?.type === "challenge" ? "challenge-title" : "title"),
+		);
 	}
 
 	get storageKey() {
@@ -53,8 +58,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (section === "hero") {
 			for (const tag of system.relationships)
 				add(game.actors.get(tag.fellowActorId)?.name, [tag]);
-			if (system.quintessences.length)
-				add("", [], system.quintessences);
+			if (system.quintessences.length) add("", [], system.quintessences);
 		}
 		if (section === "themes") {
 			for (const theme of system.themes.filter((theme) => !theme.isEmpty)) {
@@ -94,25 +98,41 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 		const rotes = section === "rotes" ? getActorRotes(actor) : [];
 		const effects = section === "tags" ? ui.combat.getHudTags(actor) : [];
-		const backpackStories = section === "backpack"
-			? actor.itemTypes.story.filter((item) => Boolean(item.system.isArchived) === this.backpackArchive)
-				.map((item) => ({
-					ref: `story-theme-${item.uuid}`,
-					id: item.id,
-					name: item.name,
-					img: item.img,
-					level: item.system.level || "origin",
-					tags: [
-						...[item.system.themeTag, ...item.system.powerTags].map((tag) => ({ ...tag.toObject(), type: "powerTag" })),
-						...item.system.weaknessTags.map((tag) => ({ ...tag.toObject(), type: "weaknessTag" })),
-						...storyStatuses(item),
-					],
-				})) : [];
-		const selectionRefs = [actor.uuid, ...backpackStories.map((story) => story.ref)];
+		const backpackStories =
+			section === "backpack"
+				? actor.itemTypes.story
+						.filter(
+							(item) =>
+								Boolean(item.system.isArchived) === this.backpackArchive,
+						)
+						.map((item) => ({
+							ref: `story-theme-${item.uuid}`,
+							id: item.id,
+							name: item.name,
+							img: item.img,
+							level: item.system.level || "origin",
+							tags: [
+								...[item.system.themeTag, ...item.system.powerTags].map(
+									(tag) => ({ ...tag.toObject(), type: "powerTag" }),
+								),
+								...item.system.weaknessTags.map((tag) => ({
+									...tag.toObject(),
+									type: "weaknessTag",
+								})),
+								...storyStatuses(item),
+							],
+						}))
+				: [];
+		const selectionRefs = [
+			actor.uuid,
+			...backpackStories.map((story) => story.ref),
+		];
 		const effectSelections = {};
 		for (const [actorId, refs] of game.litm.rollSelection) {
 			if (!game.user.isGM && actorId !== game.user.character?.id) continue;
-			for (const [id, state] of selectionRefs.flatMap((ref) => [...(refs.get(ref) ?? [])])) {
+			for (const [id, state] of selectionRefs.flatMap((ref) => [
+				...(refs.get(ref) ?? []),
+			])) {
 				effectSelections[id] ??= { portraits: [] };
 				const selected = effectSelections[id];
 				if (game.user.isGM) {
@@ -136,32 +156,57 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			archiveTags: system.backpackArchive,
 
 			challenge,
-			threats: section === "threats" && await Promise.all(actor.itemTypes.threat.map(async (item) => ({
-				name: item.name,
-				description: item.system.threat,
-				consequences: await Promise.all(item.system.consequences.map((text) =>
-					foundry.applications.ux.TextEditor.implementation.enrichHTML(text, { relativeTo: actor, secrets: actor.isOwner }),
+			threats:
+				section === "threats" &&
+				(await Promise.all(
+					actor.itemTypes.threat.map(async (item) => ({
+						name: item.name,
+						description: item.system.threat,
+						consequences: await Promise.all(
+							item.system.consequences.map((text) =>
+								foundry.applications.ux.TextEditor.implementation.enrichHTML(
+									text,
+									{ relativeTo: actor, secrets: actor.isOwner },
+								),
+							),
+						),
+					})),
 				)),
-			}))),
 			category: section === "details" && system.category?.trim(),
-			challengeDescription: section === "details" && await foundry.applications.ux.TextEditor.implementation.enrichHTML(system.note || "", { relativeTo: actor, secrets: actor.isOwner }),
-			secrets: section === "details" && await Promise.all(system.secrets.map(async (secret) => ({
-				...secret,
-				open: this.openSecrets?.has(secret.id),
-				description: secret.isRevealed && await enrich(secret.description),
-			}))),
+			challengeDescription:
+				section === "details" &&
+				(await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+					system.note || "",
+					{ relativeTo: actor, secrets: actor.isOwner },
+				)),
+			secrets:
+				section === "details" &&
+				(await Promise.all(
+					system.secrets.map(async (secret) => ({
+						...secret,
+						open: this.openSecrets?.has(secret.id),
+						description:
+							secret.isRevealed && (await enrich(secret.description)),
+					})),
+				)),
 			buttons: (challenge ? challengeSections : sections).map((id) => ({
 				id,
 				label: challengeLabels[id] ?? key(id),
 				active: section === id,
 			})),
 			note: section === "notes" && (await enrich(system.note)),
-			noticed: section === "notes" && await Promise.all(system.noticedTags.map(async (tag) => ({
-				id: tag.id,
-				enrichedName: await foundry.applications.ux.TextEditor.implementation.enrichHTML(
-					`{${escapeText(tag.name)}}`, { inline: true },
-				),
-			}))),
+			noticed:
+				section === "notes" &&
+				(await Promise.all(
+					system.noticedTags.map(async (tag) => ({
+						id: tag.id,
+						enrichedName:
+							await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+								`{${escapeText(tag.name)}}`,
+								{ inline: true },
+							),
+					})),
+				)),
 			bio: section === "hero" && (await enrich(system.bio)),
 		};
 	}
@@ -235,12 +280,18 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		});
 		bind("[data-toggle-secret]", "click", async (event) => {
 			const secrets = cloneCollection(actor.system.secrets);
-			const secret = secrets.find((entry) => entry.id === event.currentTarget.dataset.toggleSecret);
+			const secret = secrets.find(
+				(entry) => entry.id === event.currentTarget.dataset.toggleSecret,
+			);
 			if (!secret) return;
 			secret.isRevealed = !secret.isRevealed;
 			await actor.update({ "system.secrets": secrets });
 		});
-		bind("[data-open-story]", "click", (e) => actor.items.get(e.currentTarget.dataset.openStory)?.sheet.render({ force: true }));
+		bind("[data-open-story]", "click", (e) =>
+			actor.items
+				.get(e.currentTarget.dataset.openStory)
+				?.sheet.render({ force: true }),
+		);
 		bind("[data-backpack-view]", "click", (e) => {
 			this.backpackArchive = e.currentTarget.dataset.backpackView === "archive";
 			this.render();
@@ -265,30 +316,49 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 				if (e.key === "Escape") editor.textContent = "";
 				editor.blur();
 			});
-			editor.addEventListener("blur", async () => {
-				const name = editor.textContent.trim();
-				if (label) editor.replaceWith(label);
-				else editor.remove();
-				if (!name) return;
-				const tags = cloneCollection(actor.system[field]);
-				if (id) {
-					const tag = tags.find((entry) => entry.id === id);
-					if (!tag || tag.name === name) return;
-					const effect = !archived && (actor.effects.get(id) ?? actor.effects.find((entry) =>
-						entry.flags?.["litm-rn"]?.ownerType === "backpack" && entry.name === tag.name));
-					tag.name = name;
-					const changes = { [`system.${field}`]: tags };
-					if (effect) changes.effects = [{ _id: effect.id, name }];
-					await actor.update(changes, { validate: false });
+			editor.addEventListener(
+				"blur",
+				async () => {
+					const name = editor.textContent.trim();
+					if (label) editor.replaceWith(label);
+					else editor.remove();
+					if (!name) return;
+					const tags = cloneCollection(actor.system[field]);
+					if (id) {
+						const tag = tags.find((entry) => entry.id === id);
+						if (!tag || tag.name === name) return;
+						const effect =
+							!archived &&
+							(actor.effects.get(id) ??
+								actor.effects.find(
+									(entry) =>
+										entry.flags?.["litm-rn"]?.ownerType === "backpack" &&
+										entry.name === tag.name,
+								));
+						tag.name = name;
+						const changes = { [`system.${field}`]: tags };
+						if (effect) changes.effects = [{ _id: effect.id, name }];
+						await actor.update(changes, { validate: false });
+						Hooks.callAll("litmActorDataUpdated", actor.uuid);
+						return;
+					}
+					const tag = {
+						id: foundry.utils.randomID(),
+						name,
+						type: "backpack",
+						isPrivate,
+						isScratched: false,
+					};
+					tags.push(tag);
+					await actor.update(
+						{ [`system.${field}`]: tags },
+						{ validate: false },
+					);
+					if (!archived) await createBackpackEffect(actor, tag);
 					Hooks.callAll("litmActorDataUpdated", actor.uuid);
-					return;
-				}
-				const tag = { id: foundry.utils.randomID(), name, type: "backpack", isPrivate, isScratched: false };
-				tags.push(tag);
-				await actor.update({ [`system.${field}`]: tags }, { validate: false });
-				if (!archived) await createBackpackEffect(actor, tag);
-				Hooks.callAll("litmActorDataUpdated", actor.uuid);
-			}, { once: true });
+				},
+				{ once: true },
+			);
 		};
 		bind("[data-add-backpack-tag]", "click", (event) => editBackpackTag(event));
 		if (context.section === "rotes") bindRoteCards(root);
@@ -297,28 +367,40 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		const groupTags = new Map(
 			context.groups.flatMap((group) => group.tags.map((tag) => [tag.id, tag])),
 		);
-		bind(".hud-group [data-roll], [data-hud-story] [data-roll]", "click", (e) => {
-			if (e.target.isContentEditable) return;
-			const target = e.currentTarget;
-			return manager[selectAction](
-				e,
-				target,
-				target.dataset,
-				target.closest("[data-hud-story]") ? null : groupTags.get(target.dataset.id),
-			);
-		});
+		bind(
+			".hud-group [data-roll], [data-hud-story] [data-roll]",
+			"click",
+			(e) => {
+				if (e.target.isContentEditable) return;
+				const target = e.currentTarget;
+				return manager[selectAction](
+					e,
+					target,
+					target.dataset,
+					target.closest("[data-hud-story]")
+						? null
+						: groupTags.get(target.dataset.id),
+				);
+			},
+		);
 		bind(".hud-group [data-roll], [data-archive-tag]", "contextmenu", (e) => {
 			e.preventDefault();
 			const row = e.currentTarget;
-			actor.sheet.openHudTagMenu(e, context.section === "backpack" ? () => editBackpackTag(e, row) : null);
+			actor.sheet.openHudTagMenu(
+				e,
+				context.section === "backpack" ? () => editBackpackTag(e, row) : null,
+			);
 		});
 		bind("[data-hud-story] [data-context-tag]", "contextmenu", (event) => {
-			if (event.currentTarget.dataset.tagType === "status") return manager.handleRibbonTagEvent(event);
+			if (event.currentTarget.dataset.tagType === "status")
+				return manager.handleRibbonTagEvent(event);
 			event.preventDefault();
 			event.stopPropagation();
 			actor.sheet.openHudTagMenu(event);
 		});
-		for (const wrapper of root.querySelectorAll("[data-limit-id], [data-hud-story]")) {
+		for (const wrapper of root.querySelectorAll(
+			"[data-limit-id], [data-hud-story]",
+		)) {
 			const card = wrapper.querySelector(".hud-limit-card");
 			if (!card) continue;
 			const show = () => {
@@ -354,11 +436,27 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			this.creatingEffect = true;
 			try {
 				let createdId;
-				await manager[`add-${button.dataset.create}`](e, button,
-					{ section: `actor-${actor.uuid}` }, id => { createdId = id; });
-				if (this.actor !== actor || !this.rendered || this.selectionHidden || this.section !== "tags") return;
+				await manager[`add-${button.dataset.create}`](
+					e,
+					button,
+					{ section: `actor-${actor.uuid}` },
+					(id) => {
+						createdId = id;
+					},
+				);
+				if (
+					this.actor !== actor ||
+					!this.rendered ||
+					this.selectionHidden ||
+					this.section !== "tags"
+				)
+					return;
 				await this.render();
-				const row = createdId && this.element.querySelector(`[data-effect="${CSS.escape(createdId)}"]`);
+				const row =
+					createdId &&
+					this.element.querySelector(
+						`[data-effect="${CSS.escape(createdId)}"]`,
+					);
 				if (row && this.actor === actor && !this.selectionHidden) {
 					this.bringToFront();
 					manager.editRibbonTag(row);
@@ -367,7 +465,8 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 				this.creatingEffect = false;
 			}
 		});
-		const saveNoticed = (tags) => actor.update({ "system.noticedTags": tags }, { validate: false });
+		const saveNoticed = (tags) =>
+			actor.update({ "system.noticedTags": tags }, { validate: false });
 		const editNoticed = (editor, id) => {
 			if (editor.isContentEditable) return;
 			const original = actor.system.noticedTags.find((tag) => tag.id === id);
@@ -375,31 +474,39 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			editor.contentEditable = "plaintext-only";
 			editor.focus();
 			const controller = new AbortController();
-			editor.addEventListener("keydown", (event) => {
-				if (event.key === "Enter" && !event.isComposing) {
-					event.preventDefault();
-					editor.blur();
-				}
-			}, { signal: controller.signal });
-			editor.addEventListener("blur", async () => {
-				controller.abort();
-				editor.removeAttribute("contenteditable");
-				const name = editor.textContent.trim();
-				const tags = cloneCollection(actor.system.noticedTags);
-				const index = tags.findIndex((tag) => tag.id === id);
-				if (index >= 0 && !name) tags.splice(index, 1);
-				else if (name && (index >= 0 || !original)) {
-					const tag = index >= 0 ? tags[index] : { id };
-					tag.name = name;
-					tag.type = /-\d+$/.test(name) ? "status" : "tag";
-					if (index < 0) tags.push(tag);
-				} else {
-					this.render();
-					return;
-				}
-				await saveNoticed(tags);
-				if (this.rendered && editor.isConnected) this.render();
-			}, { once: true });
+			editor.addEventListener(
+				"keydown",
+				(event) => {
+					if (event.key === "Enter" && !event.isComposing) {
+						event.preventDefault();
+						editor.blur();
+					}
+				},
+				{ signal: controller.signal },
+			);
+			editor.addEventListener(
+				"blur",
+				async () => {
+					controller.abort();
+					editor.removeAttribute("contenteditable");
+					const name = editor.textContent.trim();
+					const tags = cloneCollection(actor.system.noticedTags);
+					const index = tags.findIndex((tag) => tag.id === id);
+					if (index >= 0 && !name) tags.splice(index, 1);
+					else if (name && (index >= 0 || !original)) {
+						const tag = index >= 0 ? tags[index] : { id };
+						tag.name = name;
+						tag.type = /-\d+$/.test(name) ? "status" : "tag";
+						if (index < 0) tags.push(tag);
+					} else {
+						this.render();
+						return;
+					}
+					await saveNoticed(tags);
+					if (this.rendered && editor.isConnected) this.render();
+				},
+				{ once: true },
+			);
 		};
 		bind("[data-notice]", "click", () => {
 			const row = document.createElement("li");
@@ -410,16 +517,25 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			editNoticed(editor, foundry.utils.randomID());
 		});
 		bind("[data-noticed-id]", "dblclick", (event) =>
-			editNoticed(event.currentTarget, event.currentTarget.dataset.noticedId));
+			editNoticed(event.currentTarget, event.currentTarget.dataset.noticedId),
+		);
 		bind("[data-remove-noticed]", "click", (event) =>
-			saveNoticed(cloneCollection(actor.system.noticedTags).filter((tag) =>
-				tag.id !== event.currentTarget.dataset.removeNoticed)));
-		bind(".hud-group [data-roll], [data-hud-story] [data-roll]", "keydown", (event) => {
-			if (event.key === "Enter" || event.key === " ") {
-				event.preventDefault();
-				event.currentTarget.click();
-			}
-		});
+			saveNoticed(
+				cloneCollection(actor.system.noticedTags).filter(
+					(tag) => tag.id !== event.currentTarget.dataset.removeNoticed,
+				),
+			),
+		);
+		bind(
+			".hud-group [data-roll], [data-hud-story] [data-roll]",
+			"keydown",
+			(event) => {
+				if (event.key === "Enter" || event.key === " ") {
+					event.preventDefault();
+					event.currentTarget.click();
+				}
+			},
+		);
 		bind("[data-share]", "click", async (e) => {
 			const id = e.currentTarget.dataset.share;
 			const special = context.groups
@@ -482,12 +598,17 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		window.removeEventListener("resize", this.onViewportResize);
 		windows.delete(this.id);
 		super._onClose(options);
-		if (this.id !== sharedHudId && canvas.tokens?.controlled.some(token => token.actor?.uuid === this.actor.uuid))
+		if (
+			this.id !== sharedHudId &&
+			canvas.tokens?.controlled.some(
+				(token) => token.actor?.uuid === this.actor.uuid,
+			)
+		)
 			syncSelection();
 	}
 }
 
-const personalHudId = actor => `litm-hud-${actor.uuid.replaceAll(".", "-")}`;
+const personalHudId = (actor) => `litm-hud-${actor.uuid.replaceAll(".", "-")}`;
 
 export function togglePersonalHud(actor) {
 	const app = windows.get(personalHudId(actor));
@@ -535,7 +656,10 @@ function syncSelection(token) {
 		const selected = token?.controlled
 			? token
 			: canvas.tokens?.controlled.at(-1);
-		if (!game.settings.get("litm-rn", "disableTokenHuds") && supportsHud(selected?.actor))
+		if (
+			!game.settings.get("litm-rn", "disableTokenHuds") &&
+			supportsHud(selected?.actor)
+		)
 			openCharacterHud(selected.actor, true);
 		else hideSharedHud();
 	});

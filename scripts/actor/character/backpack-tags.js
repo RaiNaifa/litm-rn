@@ -2,27 +2,31 @@ import { cloneCollection } from "../../data/keyed-collections.js";
 
 export async function createBackpackEffect(actor, tag) {
 	if (actor.effects.has(tag.id)) return;
-	await actor.createEmbeddedDocuments("ActiveEffect", [
-		{
-			_id: tag.id,
-			name: tag.name,
-			disabled: false,
-			transfer: false,
-			flags: {
-				"litm-rn": {
-					type: "tag",
-					values: Array(6).fill(null),
-					value: "",
-					isScratched: tag.isScratched ?? false,
-					isHindering: false,
-					isCrispy: false,
-					isPrivate: tag.isPrivate ?? false,
-					ownerType: "backpack",
-					ownerId: "backpack",
+	await actor.createEmbeddedDocuments(
+		"ActiveEffect",
+		[
+			{
+				_id: tag.id,
+				name: tag.name,
+				disabled: false,
+				transfer: false,
+				flags: {
+					"litm-rn": {
+						type: "tag",
+						values: Array(6).fill(null),
+						value: "",
+						isScratched: tag.isScratched ?? false,
+						isHindering: false,
+						isCrispy: false,
+						isPrivate: tag.isPrivate ?? false,
+						ownerType: "backpack",
+						ownerId: "backpack",
+					},
 				},
 			},
-		},
-	], { keepId: true });
+		],
+		{ keepId: true },
+	);
 }
 
 export async function deleteBackpackEffect(actor, tag) {
@@ -32,8 +36,7 @@ export async function deleteBackpackEffect(actor, tag) {
 			const flags = entry.flags?.["litm-rn"];
 			return flags?.ownerType === "backpack" && entry.name === tag.name;
 		});
-	if (effect)
-		await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
+	if (effect) await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
 }
 
 export async function moveBackpackTag(actor, id, toArchive) {

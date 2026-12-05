@@ -1305,7 +1305,9 @@ body.theme-dark .litm.litm--roll {
 			filter: drop-shadow(0 0 1.5px rgb(113 47 17 / 75%));
 		}
 
-		& .litm--tag-control[aria-pressed="true"]:enabled:is(:hover, :focus-visible) img {
+		&
+			.litm--tag-control[aria-pressed="true"]:enabled:is(:hover, :focus-visible)
+			img {
 			filter: drop-shadow(0 0 2.5px rgb(225 61 27 / 85%));
 		}
 

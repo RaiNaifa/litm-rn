@@ -1,5 +1,9 @@
-import { storyStatuses, changeStoryStatus, resolveStoryTheme } from "../item/storytheme/statuses.js";
 import { RollTargetPopup } from "../apps/roll-target-popup.js";
+import {
+	changeStoryStatus,
+	resolveStoryTheme,
+	storyStatuses,
+} from "../item/storytheme/statuses.js";
 import { createPrivate } from "../system/private-creation.js";
 import { SharedStorage } from "../system/shared-storage.js";
 import {
@@ -840,8 +844,11 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 
 	/** Return the visible actor rows, including statuses grouped under each limit. */
 	getHudTags(actor) {
-		return this.#buildActorTags(actor).filter(tag =>
-			(["tag", "status", "limit"].includes(tag.type) || (actor.type === "challenge" && tag.type === "might")) && this.#isVisible(tag, actor.isOwner)
+		return this.#buildActorTags(actor).filter(
+			(tag) =>
+				(["tag", "status", "limit"].includes(tag.type) ||
+					(actor.type === "challenge" && tag.type === "might")) &&
+				this.#isVisible(tag, actor.isOwner),
 		);
 	}
 
@@ -1774,7 +1781,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		event.stopPropagation();
 		const doc = getOwningDocument(trigger);
 		const win = getOwningWindow(trigger);
-		const theme = trigger.dataset.tagType === "status" ? resolveStoryTheme(trigger.dataset.ref) : null;
+		const theme =
+			trigger.dataset.tagType === "status"
+				? resolveStoryTheme(trigger.dataset.ref)
+				: null;
 		const readonly = !theme && trigger.dataset.readonly === "true";
 		if (readonly && (game.user.isGM || !game.user.character)) return;
 		const { ref, tagId: id } = trigger.dataset;
@@ -1796,17 +1806,22 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			? this.#resolveActor(ref)
 			: null;
 		const canManage =
-			!readonly && (theme?.isOwner || ["story", "scene"].includes(ref) || actor?.isOwner);
+			!readonly &&
+			(theme?.isOwner || ["story", "scene"].includes(ref) || actor?.isOwner);
 		if (!canManage && (!playerActorId || !isBurnableTag)) return;
 		if (!canManage && isBurnedInRoll) return;
 
 		this.#closeTagContextMenu();
-		const ribbon = trigger.closest(".litm--tag-ribbon, .litm--ribbon-card, .litm--character-hud");
+		const ribbon = trigger.closest(
+			".litm--tag-ribbon, .litm--ribbon-card, .litm--character-hud",
+		);
 		this.#contextMenuAnchor = {
 			ref,
 			id,
 			ribbon,
-			sheet: trigger.closest(".litm--character-backpack-card")?.closest(".application"),
+			sheet: trigger
+				.closest(".litm--character-backpack-card")
+				?.closest(".application"),
 			x: event.clientX,
 			y: event.clientY,
 		};
@@ -1875,7 +1890,11 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			);
 		}
 		if (canManage && theme?.parent?.type === "character") {
-			theme.parent.sheet.appendRollShareOptions(menu, { tag, kind: "story-status" }, () => this.#closeTagContextMenu());
+			theme.parent.sheet.appendRollShareOptions(
+				menu,
+				{ tag, kind: "story-status" },
+				() => this.#closeTagContextMenu(),
+			);
 		}
 		if (!theme && game.user.isGM && tag.type === "status") {
 			const limitId =
@@ -1970,9 +1989,15 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				() => this["toggle-crispy"](null, null, { ref, id }),
 			);
 		}
-		if (canManage && tag.type === "tag" && actor?.type === "character" && trigger.closest(".litm--character-hud"))
+		if (
+			canManage &&
+			tag.type === "tag" &&
+			actor?.type === "character" &&
+			trigger.closest(".litm--character-hud")
+		)
 			addOption(t("Litm.ui.to-backpack"), "fa-solid fa-backpack", () =>
-				actor.sheet.moveEffectToBackpack(id));
+				actor.sheet.moveEffectToBackpack(id),
+			);
 		if (canManage && tag.type === "tag" && ["story", "scene"].includes(ref)) {
 			addOption(
 				t(tag.isPermanent ? "Litm.tags.isPermanent" : "Litm.tags.toPermanent"),
@@ -1981,7 +2006,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			);
 		}
 		if (
-			canManage && !theme &&
+			canManage &&
+			!theme &&
 			(actor?.isOwner || game.user.isGM || ["story", "scene"].includes(ref))
 		) {
 			addOption(
@@ -2308,7 +2334,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	 * @param {string} actorUuid Actor UUID represented by the token.
 	 * @param {{hidden?: boolean, scene?: Scene, enableOnly?: boolean}} options Target scene, initial hidden state, and whether to preserve existing visibility.
 	 */
-	static async toggleSceneActor(actorUuid, { hidden = false, scene = canvas.scene, enableOnly = false } = {}) {
+	static async toggleSceneActor(
+		actorUuid,
+		{ hidden = false, scene = canvas.scene, enableOnly = false } = {},
+	) {
 		if (!game.user.isGM || !scene) return;
 		const config = SharedStorage.readSceneConfig(scene);
 		const existing = (config.actors || []).find((a) => a.ref === actorUuid);
@@ -4279,7 +4308,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const tag = this.#findTag(ref, id);
 		const values = [...(tag?.values || [])];
 		const highest = values.findLastIndex((value) => !!value);
-		if (highest <= 0 && resolveStoryTheme(ref)) return changeStoryStatus(resolveStoryTheme(ref), id, "values", Array(6).fill(false));
+		if (highest <= 0 && resolveStoryTheme(ref))
+			return changeStoryStatus(
+				resolveStoryTheme(ref),
+				id,
+				"values",
+				Array(6).fill(false),
+			);
 		if (highest <= 0) return this["remove-tag"](null, null, { ref, id });
 		const shifted = new Array(Math.max(6, values.length)).fill(null);
 		for (let index = 1; index < values.length; index += 1) {

@@ -433,7 +433,8 @@ export class Sockets {
 			const allowedTags = new Set();
 			const includeSelection = (refMap) => {
 				for (const [ref, tagMap] of refMap ?? []) {
-					for (const tagId of tagMap.keys()) allowedTags.add(`${ref}\0${tagId}`);
+					for (const tagId of tagMap.keys())
+						allowedTags.add(`${ref}\0${tagId}`);
 				}
 			};
 			if (data.isGroup) {
@@ -442,7 +443,10 @@ export class Sockets {
 				);
 				if (!members.some((member) => member.id === actor.id)) return;
 				for (const member of members) {
-					const key = game.litm.LitmRollDialog.groupSelectionKey(data.fellowshipId, member.id);
+					const key = game.litm.LitmRollDialog.groupSelectionKey(
+						data.fellowshipId,
+						member.id,
+					);
 					includeSelection(game.litm.rollSelection.get(key));
 				}
 				includeSelection(game.litm.gmRollSelection.get(data.fellowshipId));
@@ -575,7 +579,8 @@ export class Sockets {
 		});
 
 		Sockets.on("requestGroupRoll", ({ data, senderId }) => {
-			if (game.users.get(senderId)?.isGM) game.litm.LitmRollDialog.receiveGroupRequest(data);
+			if (game.users.get(senderId)?.isGM)
+				game.litm.LitmRollDialog.receiveGroupRequest(data);
 		});
 
 		Sockets.on("approveRoll", ({ data }) => {

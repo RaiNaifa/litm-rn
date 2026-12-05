@@ -16,8 +16,9 @@ globalThis.foundry = {
 	applications: { api: { DialogV2: { wait: async () => {} } } },
 };
 
-const { ReleaseNotes, getReleaseHistory, renderReleaseNote } =
-	await import("../scripts/system/release-notes.js");
+const { ReleaseNotes, getReleaseHistory, renderReleaseNote } = await import(
+	"../scripts/system/release-notes.js"
+);
 const { RELEASE_NOTES } = await import(
 	"../scripts/system/release-notes-catalog.js"
 );

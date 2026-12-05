@@ -2,7 +2,11 @@ import { FellowshipAdvancementApp } from "../../apps/fellowship-advancement.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { ThemeAdvancement } from "../../system/theme-advancement.js";
 import { ThemeSources } from "../../system/theme-sources.js";
-import { getActorFellowshipId, getOwningDocument, localize as t } from "../../utils.js";
+import {
+	getActorFellowshipId,
+	getOwningDocument,
+	localize as t,
+} from "../../utils.js";
 import { ThemebookSheet } from "../themebook/themebook-sheet.js";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;

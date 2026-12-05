@@ -258,10 +258,13 @@ function createRibbon(host, manager) {
 	function refreshCard() {
 		const next = cards.get(currentKey)?.cloneNode(true);
 		if (!next) return closeCard();
-		if (currentKey !== pinnedKey) next.querySelector(".litm--tm-btn-row")?.remove();
+		if (currentKey !== pinnedKey)
+			next.querySelector(".litm--tm-btn-row")?.remove();
 		else {
 			next.querySelector("small").textContent = game.i18n.localize(
-				next.hasAttribute("data-limit-id") ? "Litm.ui.ribbon-limit-unpin-hint" : "Litm.ui.ribbon-card-unpin-hint",
+				next.hasAttribute("data-limit-id")
+					? "Litm.ui.ribbon-limit-unpin-hint"
+					: "Litm.ui.ribbon-card-unpin-hint",
 			);
 			const close = document.createElement("button");
 			close.type = "button";
@@ -350,7 +353,8 @@ function createRibbon(host, manager) {
 		"contextmenu",
 		(event) => {
 			const anchor = event.target.closest("[data-ribbon-key]");
-			if (!anchor || event.shiftKey || anchor.dataset.tagType === "limit") return;
+			if (!anchor || event.shiftKey || anchor.dataset.tagType === "limit")
+				return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			showCard(anchor, true);
@@ -555,12 +559,15 @@ function createRibbon(host, manager) {
 			anchor.removeAttribute("data-tooltip");
 			for (const el of card.querySelectorAll("[data-tooltip]")) {
 				el.dataset.tooltipText = el.dataset.tooltip;
-				if (el.matches("button")) el.setAttribute("aria-label", el.dataset.tooltipText);
+				if (el.matches("button"))
+					el.setAttribute("aria-label", el.dataset.tooltipText);
 				el.removeAttribute("data-tooltip");
 			}
 			const hint = document.createElement("small");
 			hint.textContent = game.i18n.localize(
-				card.hasAttribute("data-limit-id") ? "Litm.ui.ribbon-limit-hint" : "Litm.ui.ribbon-card-hint",
+				card.hasAttribute("data-limit-id")
+					? "Litm.ui.ribbon-limit-hint"
+					: "Litm.ui.ribbon-card-hint",
 			);
 			card.prepend(hint);
 			cards.set(key, card);

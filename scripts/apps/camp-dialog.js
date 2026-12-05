@@ -736,7 +736,12 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			};
 			await actor.update({ "system.themes": themes });
 			if (!isCamp)
-				await ThemeAdvancement.notify(actor, theme, "improve", theme.availableImprovements);
+				await ThemeAdvancement.notify(
+					actor,
+					theme,
+					"improve",
+					theme.availableImprovements,
+				);
 		}
 	}
 

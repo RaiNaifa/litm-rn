@@ -87,8 +87,15 @@ Hooks.once("init", () => {
 	info("Initializing Legend in the Mist...");
 	for (const variant of ["adventure", "brown", "greatness", "grey", "origin"]) {
 		const image = new Image();
-		image.src = new URL(`./assets/media/transition-left-${variant}-dark.webp`, import.meta.url).href;
-		image.decode().catch((error) => console.warn("litm-rn | Failed to preload", image.src, error));
+		image.src = new URL(
+			`./assets/media/transition-left-${variant}-dark.webp`,
+			import.meta.url,
+		).href;
+		image
+			.decode()
+			.catch((error) =>
+				console.warn("litm-rn | Failed to preload", image.src, error),
+			);
 	}
 	game.litm = {
 		data: {
@@ -231,7 +238,10 @@ Hooks.once("init", () => {
 				.map((actor) => actor.id);
 			let actorChanged = false;
 			for (const actorId of actorIds)
-				actorChanged = this.rollSelection.delete(LitmRollDialog.groupSelectionKey(fellowshipId, actorId)) || actorChanged;
+				actorChanged =
+					this.rollSelection.delete(
+						LitmRollDialog.groupSelectionKey(fellowshipId, actorId),
+					) || actorChanged;
 			const gmChanged = this.gmRollSelection.delete(fellowshipId);
 			if (actorChanged) this._persistRollSelections();
 			if (gmChanged) this._persistGmRollSelections();

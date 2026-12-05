@@ -1,4 +1,8 @@
-import { createBackpackEffect, deleteBackpackEffect, moveBackpackTag } from "../actor/character/backpack-tags.js";
+import {
+	createBackpackEffect,
+	deleteBackpackEffect,
+	moveBackpackTag,
+} from "../actor/character/backpack-tags.js";
 import {
 	cloneCollection,
 	collectionSnapshot,

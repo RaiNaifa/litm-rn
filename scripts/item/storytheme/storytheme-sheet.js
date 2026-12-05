@@ -1,4 +1,3 @@
-import { storyStatuses, addStoryStatus, changeStoryStatus } from "./statuses.js";
 import { cloneCollection } from "../../data/keyed-collections.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
@@ -11,6 +10,11 @@ import {
 	getLinkedRote,
 	getWorldRoteLink,
 } from "../rote/rote-links.js";
+import {
+	addStoryStatus,
+	changeStoryStatus,
+	storyStatuses,
+} from "./statuses.js";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
@@ -141,7 +145,14 @@ export class StoryThemeSheet extends HandlebarsApplicationMixin(
 		const form = this.element;
 
 		for (const input of form.querySelectorAll("[data-status-name]")) {
-			input.addEventListener("change", () => changeStoryStatus(this.item, input.dataset.statusName, "name", input.value.trim() || game.i18n.localize("Litm.ui.name-status")));
+			input.addEventListener("change", () =>
+				changeStoryStatus(
+					this.item,
+					input.dataset.statusName,
+					"name",
+					input.value.trim() || game.i18n.localize("Litm.ui.name-status"),
+				),
+			);
 		}
 		registerDataInputSync(form, this, (submission) => {
 			this.#pendingDataInputSubmit = submission;
@@ -230,11 +241,21 @@ export class StoryThemeSheet extends HandlebarsApplicationMixin(
 				return changeStoryStatus(this.item, id);
 			case "status-secret":
 			case "status-tier": {
-				const status = storyStatuses(this.item).find((entry) => entry.id === id);
+				const status = storyStatuses(this.item).find(
+					(entry) => entry.id === id,
+				);
 				if (!status) return;
-				if (action === "status-secret") return changeStoryStatus(this.item, id, "isPrivate", !status.isPrivate);
+				if (action === "status-secret")
+					return changeStoryStatus(
+						this.item,
+						id,
+						"isPrivate",
+						!status.isPrivate,
+					);
 				const index = Number(t.dataset.tier);
-				const values = Array.from({ length: 6 }, (_, i) => i === index ? !status.values[i] : Boolean(status.values[i]));
+				const values = Array.from({ length: 6 }, (_, i) =>
+					i === index ? !status.values[i] : Boolean(status.values[i]),
+				);
 				return changeStoryStatus(this.item, id, "values", values);
 			}
 			case "add-power-tag":

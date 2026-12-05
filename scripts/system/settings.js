@@ -57,7 +57,11 @@ export class LitmSettings {
 			onChange: () => {
 				ui.combat?.render();
 				for (const app of foundry.applications.instances.values()) {
-					if (app.rendered && (app.item?.type === "story" || app.actor?.type === "character")) app.render();
+					if (
+						app.rendered &&
+						(app.item?.type === "story" || app.actor?.type === "character")
+					)
+						app.render();
 				}
 			},
 		});

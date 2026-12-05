@@ -86,7 +86,10 @@ export class ReleaseNotes {
 		return (
 			(await foundry.applications.api.DialogV2.wait({
 				classes: ["litm--release-notes-dialog"],
-				window: { title: game.i18n.localize("Litm.releaseNotes.title"), resizable: true },
+				window: {
+					title: game.i18n.localize("Litm.releaseNotes.title"),
+					resizable: true,
+				},
 				position: { width: 600 },
 				content: renderReleaseNotes(notes),
 				render: (_event, dialog) => {

@@ -29,15 +29,21 @@ export class RollTargetPopup {
 		icon.alt = "";
 		icon.src = `systems/litm-rn/assets/media/icons/weakness-marker-litm_${state === "positive" ? "inactive" : "active"}.svg`;
 		const label = doc.createElement("span");
-		label.textContent = game.i18n.localize(state === "positive" ? "Litm.ui.helping" : "Litm.ui.hindering");
+		label.textContent = game.i18n.localize(
+			state === "positive" ? "Litm.ui.helping" : "Litm.ui.hindering",
+		);
 		button.dataset.state = state;
 		button.replaceChildren(icon, label);
 	}
 
 	/** Choose the sign of a player tag outside the roll dialog. */
 	static async playerState(event, tag) {
-		if (["weaknessTag", "weaknessStoryTag"].includes(tag.type)) return "negative";
-		if (["powerTag", "themeTag", "themeCrispy", "powerCrispy"].includes(tag.type)) return "positive";
+		if (["weaknessTag", "weaknessStoryTag"].includes(tag.type))
+			return "negative";
+		if (
+			["powerTag", "themeTag", "themeCrispy", "powerCrispy"].includes(tag.type)
+		)
+			return "positive";
 		this.hide();
 		const doc = getOwningDocument(event);
 		const popup = doc.createElement("div");
@@ -65,9 +71,11 @@ export class RollTargetPopup {
 		const { tagId } = options;
 		const ref = result.selectedRef ?? options.ref;
 		if (group) {
-			if (action === "remove") game.litm.gmRemoveTagFromRoll(actorId, ref, tagId);
+			if (action === "remove")
+				game.litm.gmRemoveTagFromRoll(actorId, ref, tagId);
 			else game.litm.gmAddTagToRoll(actorId, ref, tagId, state);
-		} else if (action === "remove") game.litm.removeTagFromRoll(actorId, ref, tagId);
+		} else if (action === "remove")
+			game.litm.removeTagFromRoll(actorId, ref, tagId);
 		else game.litm.addTagToRoll(actorId, ref, tagId, state);
 		return true;
 	}
@@ -104,12 +112,16 @@ export class RollTargetPopup {
 		);
 		const fellowshipId =
 			game.settings.get("litm-rn", "selectedFellowship") || null;
-		const sourceActor = ref?.includes(".") && !ref.startsWith("story-theme-") ? fromUuidSync(ref) : null;
+		const sourceActor =
+			ref?.includes(".") && !ref.startsWith("story-theme-")
+				? fromUuidSync(ref)
+				: null;
 		const isFellowshipActor =
 			!!fellowshipId && isFellowshipMember(fellowshipId, sourceActor?.id);
 		const sourceInManager =
 			ref === "story" ||
-			ref === "scene" || ref?.startsWith("scene:") ||
+			ref === "scene" ||
+			ref?.startsWith("scene:") ||
 			ref === "fellowship" ||
 			ref?.startsWith("story-theme-") ||
 			storyActorRefs.has(ref) ||
@@ -162,8 +174,12 @@ export class RollTargetPopup {
 		const fellowship = game.items.get(fellowshipId);
 		for (const actor of [fellowship, ...characters].filter(Boolean)) {
 			const group = actor === fellowship;
-			const name = group ? `${actor.name} (${game.i18n.localize("Litm.ui.acting-together")})` : actor.name;
-			const selections = (group ? game.litm.gmRollSelection : game.litm.rollSelection).get(actor.id);
+			const name = group
+				? `${actor.name} (${game.i18n.localize("Litm.ui.acting-together")})`
+				: actor.name;
+			const selections = (
+				group ? game.litm.gmRollSelection : game.litm.rollSelection
+			).get(actor.id);
 			let selectedRef;
 			if (selections?.get(ref)?.has(tagId)) selectedRef = ref;
 			else {
