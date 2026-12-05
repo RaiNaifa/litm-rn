@@ -1,3 +1,4 @@
+import { storyStatuses, addStoryStatus, changeStoryStatus } from "./statuses.js";
 import { cloneCollection } from "../../data/keyed-collections.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
@@ -47,6 +48,15 @@ export class StoryThemeSheet extends HandlebarsApplicationMixin(
 
 	async _prepareContext(options) {
 		const context = await super._prepareContext(options);
+		context.statusesEnabled = game.settings.get("litm-rn", "storyStatuses");
+		context.statuses = storyStatuses(this.item).map((status) => ({
+			...status,
+			tiers: Array.from({ length: 6 }, (_, index) => ({
+				index,
+				label: String(index + 1),
+				marked: Boolean(status.values[index]),
+			})),
+		}));
 		context.system = this.document.system.toObject();
 		this.#linkedRoteIds.clear();
 		const withRote = (tag) => {
@@ -130,6 +140,9 @@ export class StoryThemeSheet extends HandlebarsApplicationMixin(
 		super._onRender(context, options);
 		const form = this.element;
 
+		for (const input of form.querySelectorAll("[data-status-name]")) {
+			input.addEventListener("change", () => changeStoryStatus(this.item, input.dataset.statusName, "name", input.value.trim() || game.i18n.localize("Litm.ui.name-status")));
+		}
 		registerDataInputSync(form, this, (submission) => {
 			this.#pendingDataInputSubmit = submission;
 		});
@@ -211,6 +224,19 @@ export class StoryThemeSheet extends HandlebarsApplicationMixin(
 		const action = t.dataset.click;
 		const id = t.dataset.id;
 		switch (action) {
+			case "add-status":
+				return addStoryStatus(this.item);
+			case "remove-status":
+				return changeStoryStatus(this.item, id);
+			case "status-secret":
+			case "status-tier": {
+				const status = storyStatuses(this.item).find((entry) => entry.id === id);
+				if (!status) return;
+				if (action === "status-secret") return changeStoryStatus(this.item, id, "isPrivate", !status.isPrivate);
+				const index = Number(t.dataset.tier);
+				const values = Array.from({ length: 6 }, (_, i) => i === index ? !status.values[i] : Boolean(status.values[i]));
+				return changeStoryStatus(this.item, id, "values", values);
+			}
 			case "add-power-tag":
 				this.#addTag("powerTag");
 				break;

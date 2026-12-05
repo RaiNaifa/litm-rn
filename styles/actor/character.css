@@ -1910,56 +1910,6 @@
 		filter: drop-shadow(0px 2px 4px rgba(204, 204, 204, 0.35));
 	}
 
-	& .litm--tag-menu-values {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 5px;
-		min-height: 30px;
-		padding: 4px 8px;
-	}
-
-	& button.litm--tm-popup-status-btn {
-		position: relative;
-		width: 16px;
-		height: 16px;
-		min-width: 16px;
-		min-height: 16px;
-		padding: 0;
-		border: 1px solid currentcolor;
-		border-radius: 50%;
-		background: transparent;
-		box-shadow: none;
-		outline: none;
-		transition: filter 0.1s ease, transform 0.1s ease;
-
-		&.filled {
-			background: transparent;
-			box-shadow: none;
-		}
-
-		&.filled::after {
-			content: "";
-			position: absolute;
-			inset: 2px;
-			border-radius: 50%;
-			background: currentcolor;
-			pointer-events: none;
-		}
-
-		&:hover,
-		&:focus-visible {
-			filter: brightness(1.25);
-			outline: none;
-			transform: scale(1.15);
-		}
-
-		&:active,
-		&:focus {
-			outline: none;
-		}
-	}
-
 	& button.litm--tm-popup-might-btn {
 		width: 24px;
 		height: 24px;
@@ -2318,6 +2268,58 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 
 		& .litm--character-backpack-card.litm--character-notes-card {
 			transition: left 0.3s ease, top 0.3s ease, translate 0.3s ease, opacity 0.2s ease, scale 0.13s;
+		}
+	}
+}
+
+:is(.litm--character-tag-menu, .litm.litm--story-theme .litm--story-status-row) {
+	& .litm--tag-menu-values {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
+		min-height: 30px;
+		padding: 4px 8px;
+	}
+
+	& button.litm--tm-popup-status-btn {
+		position: relative;
+		width: 16px;
+		height: 16px;
+		min-width: 16px;
+		min-height: 16px;
+		padding: 0;
+		border: 1px solid currentcolor;
+		border-radius: 50%;
+		background: transparent;
+		box-shadow: none;
+		outline: none;
+		transition: filter 0.1s ease, transform 0.1s ease;
+
+		&.filled {
+			background: transparent;
+			box-shadow: none;
+		}
+
+		&.filled::after {
+			content: "";
+			position: absolute;
+			inset: 2px;
+			border-radius: 50%;
+			background: currentcolor;
+			pointer-events: none;
+		}
+
+		&:hover,
+		&:focus-visible {
+			filter: brightness(1.25);
+			outline: none;
+			transform: scale(1.15);
+		}
+
+		&:active,
+		&:focus {
+			outline: none;
 		}
 	}
 }

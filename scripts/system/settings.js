@@ -47,6 +47,20 @@ export class LitmSettings {
 			type: ReferenceHandbookSettings,
 			restricted: true,
 		});
+		game.settings.register("litm-rn", "storyStatuses", {
+			name: "Litm.ui.story-statuses",
+			hint: "Litm.ui.story-statuses-hint",
+			scope: "world",
+			config: true,
+			type: Boolean,
+			default: false,
+			onChange: () => {
+				ui.combat?.render();
+				for (const app of foundry.applications.instances.values()) {
+					if (app.rendered && (app.item?.type === "story" || app.actor?.type === "character")) app.render();
+				}
+			},
+		});
 		game.settings.register("litm-rn", "welcomed", {
 			name: "Welcome Screen",
 			hint: "Welcome Scene, Message, and Journal Entry has been created and displayed.",

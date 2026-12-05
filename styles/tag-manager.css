@@ -1773,7 +1773,8 @@ body.theme-dark .application.litm--story-profile-settings {
 	text-overflow: clip;
 }
 
-#ui-top :is(.litm--ribbon-fellowship, .litm--ribbon-theme) {
+#ui-top :is(.litm--ribbon-fellowship, .litm--ribbon-theme),
+.application.litm--character-hud .hud-story-themes .litm--ribbon-theme {
 	font-size: var(--font-size-14);
 	line-height: 1.4;
 	width: 1lh;
@@ -1792,18 +1793,25 @@ body.theme-dark .application.litm--story-profile-settings {
 	object-position: center top;
 }
 
-#ui-top .litm--ribbon-theme:not([hidden]) {
+#ui-top .litm--ribbon-theme:not([hidden]),
+.application.litm--character-hud .hud-story-themes .litm--ribbon-theme:not([hidden]) {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
 	width: auto;
 	max-width: 100%;
+	background: var(--button-background-color);
 	padding-inline-end: 5px;
 }
 .litm--ribbon-theme > :is(img, video) {
 	width: auto;
 	aspect-ratio: 1;
 	flex: none;
+}
+.litm--ribbon-theme > .litm--story-might {
+	display: inline-flex;
+	flex: 0 0 14px;
+	height: 14px;
 }
 .litm--ribbon-theme > span {
 	overflow: hidden;

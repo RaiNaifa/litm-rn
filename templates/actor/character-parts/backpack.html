@@ -53,6 +53,14 @@
 										{{#each story.data.system.weakness as |tag|}}
 											<div class="litm--weakness"><span class="litm--weakness-part">{{tag.name}}</span></div>
 										{{/each}}
+										{{#each story.data.system.statuses as |status|}}
+											<button type="button" class="litm--story-status-summary" data-click="select" data-context="story-status-menu"
+												data-context-tag data-tag-type="status" data-tag-id="{{status.id}}" data-id="{{status.id}}"
+												data-ref="{{story.statusRef}}" data-story-item="{{story.data._id}}" {{#if (includes @root.rollTags status.id)}}data-selected{{/if}}>
+												{{#if status.isPrivate}}<i class="fa-solid fa-mask"></i>{{/if}}{{status.name}}
+												<span class="litm--story-tiers" aria-label="{{status.value}}">{{#each status.values}}<i class="{{#if this}}filled{{/if}}"></i>{{/each}}</span>
+											</button>
+										{{/each}}
 									</div>
 								</li>
 								{{/each}}
@@ -138,6 +146,14 @@
 												{{#if (includes @root.rollTags tag.id 'id')}}data-selected{{/if}}>
 												<span class="litm--weakness-part" data-click="select" data-id="{{tag.id}}">{{#if tag.isPrivate}}<i
 														class="litm--secret-indicator fa-solid fa-mask"></i>{{/if}}{{tag.name}}</span>
+											</button>
+										{{/each}}
+										{{#each story.data.system.statuses as |status|}}
+											<button type="button" class="litm--story-status-summary" data-click="select" data-context="story-status-menu"
+												data-context-tag data-tag-type="status" data-tag-id="{{status.id}}" data-id="{{status.id}}"
+												data-ref="{{story.statusRef}}" data-story-item="{{story.data._id}}" {{#if (includes @root.rollTags status.id)}}data-selected{{/if}}>
+												{{#if status.isPrivate}}<i class="fa-solid fa-mask"></i>{{/if}}{{status.name}}
+												<span class="litm--story-tiers" aria-label="{{status.value}}">{{#each status.values}}<i class="{{#if this}}filled{{/if}}"></i>{{/each}}</span>
 											</button>
 										{{/each}}
 									</div>

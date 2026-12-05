@@ -234,3 +234,30 @@
 	background: var(--litm-color-tag-story-bg);
 	color: var(--litm-color-text-espresso);
 }
+
+.application.litm--character-hud .hud-story-themes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 4px;
+}
+.hud-story-themes > [data-hud-story] { max-width: 100%; }
+
+.application.litm--character-hud .hud-story-themes button.litm--ribbon-theme {
+	box-sizing: border-box;
+	height: 20px;
+	border: 1px solid var(--hud-ink);
+	border-radius: 3px;
+	color: var(--hud-ink);
+}
+.application.litm--character-hud .hud-story-themes .litm--ribbon-theme > :is(img, video) {
+	display: block;
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	border: 0;
+}
+.application.litm--character-hud .hud-story-themes .litm--ribbon-theme > span {
+	min-width: 0;
+	color: inherit;
+}

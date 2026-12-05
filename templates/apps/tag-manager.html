@@ -326,13 +326,14 @@
   {{#if (eq ribbon.tab "story")}}
     {{#each storyThemes as |theme|}}
     <button type="button" class="litm--ribbon-theme" data-item-id="{{theme.id}}" aria-label="{{theme.name}}">
-      {{litmPortrait theme.img}}
+      {{litmPortrait theme.img}}<i class="litm--story-might"><img src="systems/litm-rn/assets/media/icons/{{theme.level}}-color_litm_btn_active.svg" alt="{{localize (concat 'Litm.levels.' theme.level)}}"></i>
       <span>{{theme.name}}</span>
       <template><div class="litm litm--ribbon-card litm--tm-story-theme" data-ref="{{theme.ref}}">
         <strong>{{theme.name}}</strong>
         {{#if @root.isGM}}<div class="litm--tm-btn-row"><button type="button" data-action="remove-story-theme" data-item-id="{{theme.id}}" data-tooltip="{{localize 'Litm.ui.remove-from-manager'}}"><i class="fas fa-times"></i></button></div>{{/if}}
         {{> tagList tags=theme.powerTags ref=theme.ref readonly=true}}
         {{> tagList tags=theme.weaknessTags ref=theme.ref readonly=true}}
+          {{> tagList tags=theme.statuses ref=theme.ref readonly=true}}
       </div></template>
     </button>
     {{/each}}
@@ -473,6 +474,7 @@
           {{#unless (includes @root.collapsed theme.collapseId)}}
           {{> tagList tags=theme.powerTags ref=theme.ref isOwner=false readonly=true}}
           {{> tagList tags=theme.weaknessTags ref=theme.ref isOwner=false readonly=true}}
+          {{> tagList tags=theme.statuses ref=theme.ref readonly=true}}
           {{/unless}}
         </div>
         {{/each}}

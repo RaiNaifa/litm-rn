@@ -134,8 +134,23 @@
 					{{/each}}
 				</ul>
 			</div>
+			{{#each statuses}}
+			<div class="litm--story-status-row">
+				<button type="button" class="litm--secret-toggle {{#if isPrivate}}active{{/if}}" data-click="status-secret" data-id="{{id}}" data-tooltip="{{localize (ifThen isPrivate 'Litm.tags.isSecret' 'Litm.tags.toSecret')}}"><i class="{{ifThen isPrivate 'fa-solid' 'fa-light'}} fa-mask"></i></button>
+				<input type="text" data-status-name="{{id}}" value="{{name}}">
+				<button type="button" class="litm--tc-remove" data-click="remove-status" data-id="{{id}}" data-tooltip="{{localize 'Litm.ui.remove-tag'}}"><i class="fas fa-times"></i></button>
+				<div class="litm--tag-menu-values">
+					{{#each tiers as |tier|}}
+					<button type="button" class="litm--tm-popup-status-btn{{#if tier.marked}} filled{{/if}}"
+						aria-label="{{tier.label}}" aria-pressed="{{tier.marked}}" data-tooltip="{{tier.label}}"
+						data-click="status-tier" data-id="{{../id}}" data-tier="{{tier.index}}"></button>
+					{{/each}}
+				</div>
+			</div>
+			{{/each}}
 		</div>
 
+		{{#if statusesEnabled}}<div class="litm--tc-tag-add litm--story-add-status"><button type="button" data-click="add-status">{{localize "Litm.ui.add-status"}}</button></div>{{/if}}
 		<div class="litm--tc-tag-add litm--st-footer">
 			<button type="button" data-click="add-power-tag">
 				<span>{{localize "Litm.ui.add-power-tag"}}</span>

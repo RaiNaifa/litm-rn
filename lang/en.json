@@ -830,6 +830,8 @@
 			"token-hud-effect-placeholder": "Enter tag or status-x",
 			"name-theme-tag": "Name your Title Tag",
 			"name-threat": "Describe your Threat as it will be using during Establishment.",
+			"story-statuses": "Statuses in Story Themes",
+			"story-statuses-hint": "Allow statuses in Story Themes. Turning this off hides existing statuses.",
 			"name-status": "Name your Status",
 			"name-weakness": "Name your Weakness",
 			"name-quintessence": "Name your Quintessence",

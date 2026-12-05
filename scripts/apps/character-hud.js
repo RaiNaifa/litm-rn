@@ -1,3 +1,4 @@
+import { storyStatuses } from "../item/storytheme/statuses.js";
 import { createBackpackEffect } from "../actor/character/backpack-tags.js";
 import { createPrivate } from "../system/private-creation.js";
 import { cloneCollection } from "../data/keyed-collections.js";
@@ -93,10 +94,25 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 		const rotes = section === "rotes" ? getActorRotes(actor) : [];
 		const effects = section === "tags" ? ui.combat.getHudTags(actor) : [];
+		const backpackStories = section === "backpack"
+			? actor.itemTypes.story.filter((item) => Boolean(item.system.isArchived) === this.backpackArchive)
+				.map((item) => ({
+					ref: `story-theme-${item.uuid}`,
+					id: item.id,
+					name: item.name,
+					img: item.img,
+					level: item.system.level || "origin",
+					tags: [
+						...[item.system.themeTag, ...item.system.powerTags].map((tag) => ({ ...tag.toObject(), type: "powerTag" })),
+						...item.system.weaknessTags.map((tag) => ({ ...tag.toObject(), type: "weaknessTag" })),
+						...storyStatuses(item),
+					],
+				})) : [];
+		const selectionRefs = [actor.uuid, ...backpackStories.map((story) => story.ref)];
 		const effectSelections = {};
 		for (const [actorId, refs] of game.litm.rollSelection) {
 			if (!game.user.isGM && actorId !== game.user.character?.id) continue;
-			for (const [id, state] of refs.get(actor.uuid) ?? []) {
+			for (const [id, state] of selectionRefs.flatMap((ref) => [...(refs.get(ref) ?? [])])) {
 				effectSelections[id] ??= { portraits: [] };
 				const selected = effectSelections[id];
 				if (game.user.isGM) {
@@ -115,6 +131,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			groups,
 			effects,
 			rotes,
+			backpackStories,
 			backpackArchive: this.backpackArchive,
 			archiveTags: system.backpackArchive,
 
@@ -223,18 +240,24 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			secret.isRevealed = !secret.isRevealed;
 			await actor.update({ "system.secrets": secrets });
 		});
+		bind("[data-open-story]", "click", (e) => actor.items.get(e.currentTarget.dataset.openStory)?.sheet.render({ force: true }));
 		bind("[data-backpack-view]", "click", (e) => {
 			this.backpackArchive = e.currentTarget.dataset.backpackView === "archive";
 			this.render();
 		});
-		bind("[data-add-backpack-tag]", "click", (event) => {
+		const editBackpackTag = (event, row = null) => {
 			const archived = this.backpackArchive;
 			const field = archived ? "backpackArchive" : "backpackTags";
-			const isPrivate = createPrivate(event);
+			const id = row?.dataset.id;
+			const label = row?.querySelector(".litm--tm-tag-text");
+			const isPrivate = !row && createPrivate(event);
 			const editor = document.createElement("span");
 			editor.className = "hud-backpack-editor";
 			editor.contentEditable = "plaintext-only";
-			root.querySelector(".hud-group-tags").append(editor);
+			if (label) {
+				editor.textContent = label.textContent;
+				label.replaceWith(editor);
+			} else root.querySelector(".hud-group-tags").append(editor);
 			editor.focus();
 			editor.addEventListener("keydown", (e) => {
 				if (e.isComposing || !["Enter", "Escape"].includes(e.key)) return;
@@ -244,36 +267,58 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			});
 			editor.addEventListener("blur", async () => {
 				const name = editor.textContent.trim();
-				editor.remove();
+				if (label) editor.replaceWith(label);
+				else editor.remove();
 				if (!name) return;
-				const tag = { id: foundry.utils.randomID(), name, type: "backpack", isPrivate, isScratched: false };
 				const tags = cloneCollection(actor.system[field]);
+				if (id) {
+					const tag = tags.find((entry) => entry.id === id);
+					if (!tag || tag.name === name) return;
+					const effect = !archived && (actor.effects.get(id) ?? actor.effects.find((entry) =>
+						entry.flags?.["litm-rn"]?.ownerType === "backpack" && entry.name === tag.name));
+					tag.name = name;
+					const changes = { [`system.${field}`]: tags };
+					if (effect) changes.effects = [{ _id: effect.id, name }];
+					await actor.update(changes, { validate: false });
+					Hooks.callAll("litmActorDataUpdated", actor.uuid);
+					return;
+				}
+				const tag = { id: foundry.utils.randomID(), name, type: "backpack", isPrivate, isScratched: false };
 				tags.push(tag);
 				await actor.update({ [`system.${field}`]: tags }, { validate: false });
 				if (!archived) await createBackpackEffect(actor, tag);
 				Hooks.callAll("litmActorDataUpdated", actor.uuid);
 			}, { once: true });
-		});
+		};
+		bind("[data-add-backpack-tag]", "click", (event) => editBackpackTag(event));
 		if (context.section === "rotes") bindRoteCards(root);
 		const manager = ui.combat;
 		const selectAction = game.user.isGM ? "select" : "player-select";
 		const groupTags = new Map(
 			context.groups.flatMap((group) => group.tags.map((tag) => [tag.id, tag])),
 		);
-		bind(".hud-group [data-roll]", "click", (e) => {
+		bind(".hud-group [data-roll], [data-hud-story] [data-roll]", "click", (e) => {
+			if (e.target.isContentEditable) return;
 			const target = e.currentTarget;
 			return manager[selectAction](
 				e,
 				target,
 				target.dataset,
-				groupTags.get(target.dataset.id),
+				target.closest("[data-hud-story]") ? null : groupTags.get(target.dataset.id),
 			);
 		});
 		bind(".hud-group [data-roll], [data-archive-tag]", "contextmenu", (e) => {
 			e.preventDefault();
-			actor.sheet.openHudTagMenu(e);
+			const row = e.currentTarget;
+			actor.sheet.openHudTagMenu(e, context.section === "backpack" ? () => editBackpackTag(e, row) : null);
 		});
-		for (const wrapper of root.querySelectorAll("[data-limit-id]")) {
+		bind("[data-hud-story] [data-context-tag]", "contextmenu", (event) => {
+			if (event.currentTarget.dataset.tagType === "status") return manager.handleRibbonTagEvent(event);
+			event.preventDefault();
+			event.stopPropagation();
+			actor.sheet.openHudTagMenu(event);
+		});
+		for (const wrapper of root.querySelectorAll("[data-limit-id], [data-hud-story]")) {
 			const card = wrapper.querySelector(".hud-limit-card");
 			if (!card) continue;
 			const show = () => {
@@ -369,7 +414,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		bind("[data-remove-noticed]", "click", (event) =>
 			saveNoticed(cloneCollection(actor.system.noticedTags).filter((tag) =>
 				tag.id !== event.currentTarget.dataset.removeNoticed)));
-		bind(".hud-group [data-roll]", "keydown", (event) => {
+		bind(".hud-group [data-roll], [data-hud-story] [data-roll]", "keydown", (event) => {
 			if (event.key === "Enter" || event.key === " ") {
 				event.preventDefault();
 				event.currentTarget.click();

@@ -64,3 +64,48 @@
 		height: 100%;
 	}
 }
+
+.litm--story-status-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	column-gap: var(--litm-space-2);
+	margin: 0 16px;
+	padding: 2px 0;
+	align-items: center;
+	text-align: center;
+}
+.litm--story-status-row input { text-align: center; font: inherit; }
+.litm--story-status-row .litm--tag-menu-values { grid-column: 2; color: var(--tc-ink); }
+.litm--story-tiers { display: inline-flex; gap: 4px; justify-content: center; }
+.litm .litm--story-tiers > i {
+	display: inline-block;
+	border: 1px solid currentColor;
+	border-radius: 50%;
+	background: transparent;
+	width: 1em;
+	height: 1em;
+	min-height: 0;
+	min-width: 0;
+	padding: 0;
+}
+.litm .litm--story-tiers > .filled { background: currentColor; box-shadow: inset 0 0 0 2px var(--litm-color-primary-bg); }
+.litm--story-status-summary { display: flex; align-items: center; justify-content: center; gap: .5em; }
+.litm--story-status-summary .litm--story-tiers { font-size: 8px; }
+.litm--story-theme .litm--story-add-status { display: flex; margin-top: auto; justify-content: center; }
+.litm.litm--story-theme .litm--story-add-status + .litm--st-footer { margin-top: 0; padding-top: 0; }
+
+.litm .litm--backpack-story-item button.litm--story-status-summary {
+	position: relative;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	margin-top: 5px;
+	padding: 2px 6px;
+	border: 0;
+	background: transparent;
+	color: var(--litm-color-dust);
+	font-family: var(--litm-font-text) !important;
+	font-size: var(--font-size-14);
+	line-height: 1.2;
+}
+.litm--backpack-story-item .litm--story-tiers > .filled { box-shadow: none; }

@@ -1,3 +1,4 @@
+import { storyStatuses } from "../../item/storytheme/statuses.js";
 import { moveBackpackTag } from "./backpack-tags.js";
 import { openCharacterHud } from "../../apps/character-hud.js";
 import { RollTargetPopup } from "../../apps/roll-target-popup.js";
@@ -310,6 +311,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			".litm--story-tag[data-id]",
 			".litm--theme-title[data-id]",
 			".litm--weakness[data-id]",
+			".litm--story-status-summary[data-id]",
 			".litm--theme-tag-button[data-id]",
 			"[data-selected]",
 			"[data-burned]",
@@ -707,7 +709,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 					.map(async (s) => {
 						const system = s.system.toObject();
 						system.weakness = s.system.weakness;
+						system.statuses = storyStatuses(s);
 						return {
+							statusRef: `story-theme-${s.uuid}`,
 							data: { _id: s.id, name: s.name, type: "story", system },
 							collapsed: !this.#expandedStories.has(s.id),
 						};
@@ -1706,6 +1710,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				event.stopPropagation();
 				this.#decrease(event);
 				break;
+			case "story-status-menu":
+				ui.combat.handleRibbonTagEvent(event);
+				break;
 			case "tag-menu":
 				event.preventDefault();
 				event.stopPropagation();
@@ -1853,6 +1860,42 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		return found ? { tag: cloneCollection(found), kind: "other" } : null;
 	}
 
+	/** Add the fellowship recipient picker to a character-owned tag or status menu. */
+	appendRollShareOptions(menu, resolved, close) {
+		if (!this.actor.isOwner || resolved.tag.isScratched) return;
+		const doc = menu.ownerDocument;
+		const share = doc.createElement("div");
+		share.className = "litm--character-tag-menu-share";
+		const shareLabel = doc.createElement("div");
+		shareLabel.className = "litm--character-tag-menu-label";
+		shareLabel.innerHTML = `<i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>${t("Litm.ui.share-roll-with")}</span>`;
+		share.append(shareLabel);
+		const portraits = doc.createElement("div");
+		portraits.className = "litm--character-tag-menu-portraits";
+		const fellowshipId = this.system.fellowshipId;
+		const fellowMembers = getFellowshipActors(fellowshipId).filter(
+			(actor) => actor.type === "character" && actor.id !== this.actor.id,
+		);
+		for (const actor of fellowMembers) {
+			const button = doc.createElement("button");
+			button.type = "button";
+			button.dataset.actorId = actor.id;
+			button.dataset.tooltip = actor.name;
+			const image = doc.createElement("img");
+			image.src = actor.img;
+			image.alt = actor.name;
+			button.append(image);
+			button.addEventListener("click", async (event) => {
+				event.stopPropagation();
+				close();
+				await this.#shareTagInRoll(resolved, actor);
+			});
+			portraits.append(button);
+		}
+		share.append(portraits);
+		menu.append(share);
+	}
+
 	/** Open the character tag menu from a HUD control. */
 	openHudTagMenu(event, edit) {
 		if (this.actor.isOwner) this.#openTagContextMenu(event, event.currentTarget.dataset.id, event.currentTarget, edit);
@@ -1903,6 +1946,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			menu.append(button);
 		};
 
+		if (edit && (resolved.kind === "backpack" || resolved.kind === "archive"))
+			addOption(t("Litm.ui.edit"), "fa-solid fa-pen", () => edit(id));
+
 		if (resolved.kind === "archive") {
 			addOption(t("Litm.ui.to-backpack"), "fa-solid fa-backpack", () =>
 				moveBackpackTag(this.actor, id, false));
@@ -1927,38 +1973,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				() => this.#toggleTagPrivate(resolved),
 			);
 
-			const share = doc.createElement("div");
-			share.className = "litm--character-tag-menu-share";
-			const shareLabel = doc.createElement("div");
-			shareLabel.className = "litm--character-tag-menu-label";
-			shareLabel.innerHTML = `<i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>${t("Litm.ui.share-roll-with")}</span>`;
-			share.append(shareLabel);
-			const portraits = doc.createElement("div");
-			portraits.className = "litm--character-tag-menu-portraits";
-			const fellowshipId = this.system.fellowshipId;
-			const fellowMembers = getFellowshipActors(fellowshipId).filter(
-				(actor) => actor.type === "character" && actor.id !== this.actor.id,
-			);
-			for (const actor of fellowMembers) {
-				const button = doc.createElement("button");
-				button.type = "button";
-				button.dataset.actorId = actor.id;
-				button.dataset.tooltip = actor.name;
-				const image = doc.createElement("img");
-				image.src = actor.img;
-				image.alt = actor.name;
-				button.append(image);
-				button.addEventListener("click", async (event) => {
-					event.stopPropagation();
-					this.#closeTagContextMenu();
-					await this.#shareTagInRoll(resolved, actor);
-				});
-				portraits.append(button);
-			}
-			if (!resolved.tag.isScratched) {
-				share.append(portraits);
-				menu.append(share);
-			}
+			this.appendRollShareOptions(menu, resolved, () => this.#closeTagContextMenu());
 
 			const isBurnedInRoll = [
 				...(game.litm?.rollSelection?.get(this.actor.id)?.values() || []),
@@ -2029,7 +2044,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				addOption(t("Litm.ui.open-story-theme"), "fa-solid fa-book-open", () =>
 					resolved.story?.sheet.render({ force: true }),
 				);
-			if (["backpack", "story-tag"].includes(resolved.kind))
+			if (resolved.kind === "backpack")
 				addOption(
 					t("Litm.ui.remove"),
 					"fa-solid fa-trash",
@@ -2043,16 +2058,17 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 					() => this.#deleteEffectTag(resolved.tag.id),
 					{ separator: true },
 				);
-			if (resolved.kind === "story-title")
-				addOption(
-					t("Litm.ui.remove-story-theme"),
-					"fa-solid fa-trash",
-					() => this.#removeStoryTheme(resolved.story),
-					{ separator: true },
-				);
+
 		}
 
 		doc.body.append(menu);
+		if (trigger.closest(":popover-open")) {
+			menu.popover = "manual";
+			menu.style.margin = "0";
+			menu.style.insetInlineEnd = "auto";
+			menu.style.bottom = "auto";
+			menu.showPopover();
+		}
 		this.#tagContextMenu = menu;
 		requestAnimationFrame(() => {
 			const rect = menu.getBoundingClientRect();
@@ -2147,10 +2163,12 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			targetActorId: targetActor.id,
 			actorRef: this.actor.uuid,
 		};
-		const enrichedTag = await TextEditor.enrichHTML(
-			`[@${isWeakness ? "tw" : "t"} ${tag.name}]`,
-			{ async: true },
-		);
+		let markup = `[@${isWeakness ? "tw" : "t"} ${tag.name}]`;
+		if (tag.type === "status") {
+			const tier = Array.isArray(tag.values) ? tag.values.findLastIndex(Boolean) + 1 : Number(tag.value) || 0;
+			markup = `[@s ${tag.name}-${tier}]`;
+		}
+		const enrichedTag = await TextEditor.enrichHTML(markup, { async: true });
 		const content = await foundry.applications.handlebars.renderTemplate(
 			"systems/litm-rn/templates/chat/tag-share.html",
 			{
@@ -3077,8 +3095,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		const id = t.dataset.id;
 		const selected = Boolean(t.closest("[data-selected]"));
 
-		const resolved = this.#findCharacterTag(id);
-		let tag = resolved?.tag;
+		const item = t.dataset.storyItem ? this.actor.items.get(t.dataset.storyItem) : null;
+		const resolved = item ? null : this.#findCharacterTag(id);
+		let tag = item ? storyStatuses(item).find((entry) => entry.id === id) : resolved?.tag;
 
 		// Try to find tag in allTags (items/effects)
 		if (!tag) {
@@ -3107,7 +3126,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			game.litm?.removeTagFromActorRoll?.(this.actor.id, id);
 		} else {
 			const ref =
-				resolved?.kind === "fellowship" ? "fellowship" : this.actor.uuid;
+				item ? t.dataset.ref : resolved?.kind === "fellowship" ? "fellowship" : this.actor.uuid;
 			const state = game.user.isGM ? (isWeakness ? "negative" : "positive") : await RollTargetPopup.playerState(event, tag);
 			if (!state) return;
 			game.litm?.addTagToRoll?.(this.actor.id, ref, id, state);

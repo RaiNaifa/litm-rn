@@ -8,17 +8,18 @@
 				{{#if isCrispy}}<i class="litm--tm-tag-icon fas fa-hourglass-half"></i>{{/if}}
 				{{#if (eq type "limit")}}<span class="litm--tm-limit-indicator">{{#if value}}<span class="litm--tm-limit-current">{{currentValue}}</span><span class="litm--tm-limit-sep">/</span><span class="litm--tm-limit-max">{{value}}</span>{{else}}<span class="litm--tm-limit-immune">~</span>{{/if}}</span>{{/if}}
 				{{#if (eq type "might")}}<span class="litm--tm-might-indicator litm--tm-might-{{ifThen (eq value 0) 'origin' (ifThen (eq value 6) 'greatness' 'adventure')}}"></span>{{/if}}
-				{{#if values}}<div class="litm--tm-status-values">{{#each values}}<span class="litm--tm-status-dot{{#if this}} litm--tm-filled{{/if}}"></span>{{/each}}</div>{{/if}}
+				{{#if (eq type "status")}}<div class="litm--tm-status-values">{{#each values}}<span class="litm--tm-status-dot{{#if this}} litm--tm-filled{{/if}}"></span>{{/each}}</div>{{/if}}
 			</div>
 		</div></div>
 	</div>
 {{/inline}}
 {{#*inline "tag"}}
-<div class="litm--tm-tag-item litm--tm-tag-{{#if (eq tag.type 'weaknessTag')}}weaknessTag{{else}}tag{{/if}}{{#if tag.isPrivate}} litm--tm-private{{/if}}{{#if tag.isCrispy}} litm--tm-crispy{{/if}}{{#if tag.isScratched}} litm--tm-scratched{{/if}}" {{#if archive}}data-archive-tag data-id="{{tag.id}}"{{else}}data-roll data-ref="{{@root.actor.uuid}}" data-tag-type="{{tag.type}}" data-type="{{tag.type}}" data-id="{{tag.id}}" role="button" tabindex="0" {{#with (lookup @root.effectSelections tag.id)}}{{#if active}}data-selected{{/if}} {{#if burned}}data-burned{{/if}}{{/with}}{{/if}} data-tooltip="{{tag.name}}">
+<div class="litm--tm-tag-item litm--tm-tag-{{#if storyRef}}{{tag.type}}{{else if (eq tag.type 'weaknessTag')}}weaknessTag{{else}}tag{{/if}}{{#if tag.isPrivate}} litm--tm-private{{/if}}{{#if tag.isCrispy}} litm--tm-crispy{{/if}}{{#if tag.isScratched}} litm--tm-scratched{{/if}}" {{#if storyRef}}data-context-tag data-tag-id="{{tag.id}}" data-readonly="true"{{/if}} {{#if archive}}data-archive-tag data-id="{{tag.id}}"{{else}}data-roll data-ref="{{ifThen storyRef storyRef @root.actor.uuid}}" data-tag-type="{{tag.type}}" data-type="{{tag.type}}" data-id="{{tag.id}}" role="button" tabindex="0" {{#with (lookup @root.effectSelections tag.id)}}{{#if active}}data-selected{{/if}} {{#if burned}}data-burned{{/if}}{{/with}}{{/if}} data-tooltip="{{tag.name}}">
 	<div class="litm--tm-tag-visual"><div class="litm--tm-tag-inner">
 		<div class="litm--tm-tag-name{{#if tag.isScratched}} litm--tm-scratched-text{{/if}}">{{#if (eq tag.type 'powerTag')}}<i class="litm--tm-type-icon hud-power-marker"></i>{{else if (eq tag.type 'weaknessTag')}}<i class="litm--tm-type-icon hud-weakness-marker"></i>{{/if}}<span class="litm--tm-tag-text">{{tag.name}}</span></div>
 		<div class="litm--tm-tag-indicators">
 			{{#unless archive}}{{#with (lookup @root.effectSelections tag.id)}}{{#if portraits.length}}<span class="litm--roll-selected-indicators">{{#each portraits}}{{litmPortrait img class="litm--roll-selected-portrait" data-tooltip=name}}{{/each}}</span>{{/if}}{{/with}}{{/unless}}
+			{{#if (eq tag.type "status")}}<span class="litm--tm-status-values">{{#each tag.values}}<span class="litm--tm-status-dot{{#if this}} litm--tm-filled{{/if}}"></span>{{/each}}</span>{{/if}}
 			{{#if tag.isPermanent}}<i class="litm--tm-tag-icon fas fa-infinity"></i>{{/if}}
 			{{#if tag.isCrispy}}<i class="litm--tm-tag-icon fas fa-hourglass-half"></i>{{/if}}
 			{{#if tag.isPrivate}}<i class="litm--tm-tag-icon fas fa-mask"></i>{{/if}}
@@ -95,6 +96,23 @@
 {{/if}}
 {{#if (eq section "hero")}}{{#if actor.system.shortDescription}}<div class="hud-short-description">{{actor.system.shortDescription}}</div>{{/if}}{{#if bio}}<details class="hud-text-section"><summary>{{localize "Litm.other.biography"}}</summary><div class="hud-text-description">{{{bio}}}</div></details>{{/if}}{{/if}}
 {{#if (eq section "rotes")}}{{> systems/litm-rn/templates/partials/rote-list.html}}{{/if}}
+{{#if backpackStories.length}}
+<div class="hud-story-themes">
+	{{#each backpackStories as |story|}}
+	<div data-hud-story>
+		<button type="button" class="litm--ribbon-theme" data-open-story="{{story.id}}">
+			{{litmPortrait story.img}}<i class="litm--story-might"><img src="systems/litm-rn/assets/media/icons/{{story.level}}-color_litm_btn_active.svg" alt="{{localize (concat 'Litm.levels.' story.level)}}"></i><span>{{story.name}}</span>
+		</button>
+		<aside class="litm--ribbon-popup hud-limit-card" popover="manual">
+			<div class="litm--ribbon-card">
+				<strong>{{story.name}}</strong>
+				<div class="litm--tm-tag-list">{{#each story.tags as |tag|}}{{> tag tag=tag storyRef=story.ref}}{{/each}}</div>
+			</div>
+		</aside>
+	</div>
+	{{/each}}
+</div>
+{{/if}}
 {{#if (eq section "backpack")}}{{#if backpackArchive}}<div class="hud-group"><div class="hud-group-tags">{{#each archiveTags}}{{> tag tag=this archive=true}}{{/each}}</div></div>{{/if}}{{/if}}
 {{/if}}
 </div></div></div>

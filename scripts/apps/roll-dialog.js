@@ -1,3 +1,4 @@
+import { resolveStoryTheme, storyStatuses } from "../item/storytheme/statuses.js";
 import { getRollRote } from "../item/rote/rote-roll.js";
 import { SharedStorage } from "../system/shared-storage.js";
 import { Sockets } from "../system/sockets.js";
@@ -834,8 +835,10 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	/** Find a tag on a linked world Story Theme by its roll-selection ref. */
 	#findStoryThemeTag(id, ref) {
 		if (!ref?.startsWith("story-theme-")) return null;
-		const item = game.items?.get(ref.slice("story-theme-".length));
+		const item = resolveStoryTheme(ref);
 		if (!item || item.type !== "story") return null;
+		const status = storyStatuses(item).find((entry) => entry.id === id);
+		if (status) return status;
 		const system = item.system;
 		const tag = system?.allTags?.find((t) => t.id === id);
 		if (!tag) return null;

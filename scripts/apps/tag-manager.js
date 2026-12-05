@@ -1,3 +1,4 @@
+import { storyStatuses, changeStoryStatus, resolveStoryTheme } from "../item/storytheme/statuses.js";
 import { RollTargetPopup } from "../apps/roll-target-popup.js";
 import { createPrivate } from "../system/private-creation.js";
 import { SharedStorage } from "../system/shared-storage.js";
@@ -605,6 +606,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 					id: item.id,
 					ref: `story-theme-${item.id}`,
 					collapseId: `story-theme-${item.id}`,
+					statuses: storyStatuses(item),
 					name: item.name,
 					img: item.img,
 					level: system.level || "origin",
@@ -1454,6 +1456,17 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	}
 
 	async #toggleTag(ref, id, updater) {
+		const theme = resolveStoryTheme(ref);
+		if (theme) {
+			const status = storyStatuses(theme).find((entry) => entry.id === id);
+			if (!status) return;
+			const next = updater(status);
+			if (next.values !== status.values)
+				return changeStoryStatus(theme, id, "values", next.values.map(Boolean));
+			if (next.isPrivate !== status.isPrivate)
+				return changeStoryStatus(theme, id, "isPrivate", next.isPrivate);
+			return;
+		}
 		if (ref === "story" || ref === "scene") {
 			await this.#toggleStorySceneTag(ref, id, updater);
 		} else {
@@ -1761,7 +1774,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		event.stopPropagation();
 		const doc = getOwningDocument(trigger);
 		const win = getOwningWindow(trigger);
-		const readonly = trigger.dataset.readonly === "true";
+		const theme = trigger.dataset.tagType === "status" ? resolveStoryTheme(trigger.dataset.ref) : null;
+		const readonly = !theme && trigger.dataset.readonly === "true";
 		if (readonly && (game.user.isGM || !game.user.character)) return;
 		const { ref, tagId: id } = trigger.dataset;
 		const tag = this.#findTag(ref, id);
@@ -1782,7 +1796,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			? this.#resolveActor(ref)
 			: null;
 		const canManage =
-			!readonly && (["story", "scene"].includes(ref) || actor?.isOwner);
+			!readonly && (theme?.isOwner || ["story", "scene"].includes(ref) || actor?.isOwner);
 		if (!canManage && (!playerActorId || !isBurnableTag)) return;
 		if (!canManage && isBurnedInRoll) return;
 
@@ -1792,6 +1806,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			ref,
 			id,
 			ribbon,
+			sheet: trigger.closest(".litm--character-backpack-card")?.closest(".application"),
 			x: event.clientX,
 			y: event.clientY,
 		};
@@ -1846,20 +1861,23 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			menu.append(group);
 		};
 
-		if (canManage)
+		if (canManage && !theme)
 			addOption(t("Litm.ui.edit"), "fa-solid fa-pen", () =>
 				ribbon
 					? this.editRibbonTag(trigger)
 					: this["edit-tag"](null, null, { ref, id }),
 			);
-		if (canManage && game.user.isGM) {
+		if (canManage && (game.user.isGM || theme?.parent?.type === "character")) {
 			addOption(
 				t(tag.isPrivate ? "Litm.ui.reveal-secret-tag" : "Litm.ui.make-secret"),
 				"fa-solid fa-mask",
 				() => this["toggle-private"](null, null, { ref, id }),
 			);
 		}
-		if (game.user.isGM && tag.type === "status") {
+		if (canManage && theme?.parent?.type === "character") {
+			theme.parent.sheet.appendRollShareOptions(menu, { tag, kind: "story-status" }, () => this.#closeTagContextMenu());
+		}
+		if (!theme && game.user.isGM && tag.type === "status") {
 			const limitId =
 				trigger.closest("[data-limit-id]")?.dataset.limitId ??
 				this.#findSourceLimit(ref, id)?.id;
@@ -1963,7 +1981,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			);
 		}
 		if (
-			canManage &&
+			canManage && !theme &&
 			(actor?.isOwner || game.user.isGM || ["story", "scene"].includes(ref))
 		) {
 			addOption(
@@ -2057,7 +2075,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const anchor = this.#contextMenuAnchor;
 		if (!anchor) return;
 		const trigger = [
-			...((anchor.ribbon ?? this.element)?.querySelectorAll(
+			...((anchor.ribbon ?? anchor.sheet ?? this.element)?.querySelectorAll(
 				"[data-context-tag]",
 			) || []),
 		].find(
@@ -4121,8 +4139,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			return tag?.toObject?.() ?? (tag ? { ...tag } : null);
 		}
 		if (ref?.startsWith("story-theme-")) {
-			const item = game.items?.get(ref.slice("story-theme-".length));
+			const item = resolveStoryTheme(ref);
 			if (!canReadStoryTheme(item, game.user)) return null;
+			const status = storyStatuses(item).find((entry) => entry.id === tagId);
+			if (status) return status;
 			return (
 				item.system.allTags.find((tag) => tag.id === tagId)?.toObject() ?? null
 			);
@@ -4259,6 +4279,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const tag = this.#findTag(ref, id);
 		const values = [...(tag?.values || [])];
 		const highest = values.findLastIndex((value) => !!value);
+		if (highest <= 0 && resolveStoryTheme(ref)) return changeStoryStatus(resolveStoryTheme(ref), id, "values", Array(6).fill(false));
 		if (highest <= 0) return this["remove-tag"](null, null, { ref, id });
 		const shifted = new Array(Math.max(6, values.length)).fill(null);
 		for (let index = 1; index < values.length; index += 1) {

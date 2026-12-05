@@ -62,7 +62,8 @@ export class RollTargetPopup {
 		const result = await this.show(event, options);
 		if (!result) return false;
 		const { actorId, group, state, action } = result;
-		const { tagId, ref } = options;
+		const { tagId } = options;
+		const ref = result.selectedRef ?? options.ref;
 		if (group) {
 			if (action === "remove") game.litm.gmRemoveTagFromRoll(actorId, ref, tagId);
 			else game.litm.gmAddTagToRoll(actorId, ref, tagId, state);
@@ -103,7 +104,7 @@ export class RollTargetPopup {
 		);
 		const fellowshipId =
 			game.settings.get("litm-rn", "selectedFellowship") || null;
-		const sourceActor = ref?.includes(".") ? fromUuidSync(ref) : null;
+		const sourceActor = ref?.includes(".") && !ref.startsWith("story-theme-") ? fromUuidSync(ref) : null;
 		const isFellowshipActor =
 			!!fellowshipId && isFellowshipMember(fellowshipId, sourceActor?.id);
 		const sourceInManager =
@@ -162,9 +163,17 @@ export class RollTargetPopup {
 		for (const actor of [fellowship, ...characters].filter(Boolean)) {
 			const group = actor === fellowship;
 			const name = group ? `${actor.name} (${game.i18n.localize("Litm.ui.acting-together")})` : actor.name;
-			const isSelected = group
-				? game.litm.gmRollSelection.get(fellowshipId)?.get(ref)?.has(tagId)
-				: game.litm.isTagSelectedForActor(actor.id, ref, tagId);
+			const selections = (group ? game.litm.gmRollSelection : game.litm.rollSelection).get(actor.id);
+			let selectedRef;
+			if (selections?.get(ref)?.has(tagId)) selectedRef = ref;
+			else {
+				for (const [source, tags] of selections ?? []) {
+					if (!tags.has(tagId)) continue;
+					selectedRef = source;
+					break;
+				}
+			}
+			const isSelected = selectedRef !== undefined;
 			const btn = doc.createElement("button");
 			btn.type = "button";
 			btn.className = `litm--roll-target-actor${isSelected ? " selected" : ""}`;
@@ -186,6 +195,7 @@ export class RollTargetPopup {
 			btn.addEventListener("click", () => {
 				this.#resolve?.({
 					action: isSelected ? "remove" : "add",
+					selectedRef,
 					actorId: actor.id,
 					group,
 					state: this.#state,
