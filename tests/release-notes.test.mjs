@@ -16,7 +16,7 @@ globalThis.foundry = {
 	applications: { api: { DialogV2: { wait: async () => {} } } },
 };
 
-const { ReleaseNotes, getPendingReleaseNotes, renderReleaseNote } =
+const { ReleaseNotes, getReleaseHistory, renderReleaseNote } =
 	await import("../scripts/system/release-notes.js");
 const { RELEASE_NOTES } = await import(
 	"../scripts/system/release-notes-catalog.js"
@@ -66,7 +66,7 @@ test("13.0.0 records the baseline without opening release notes", async () => {
 	assert.deepEqual(writes, [["lastSeenSystemVersion", "13.0.0"]]);
 });
 
-test("13.0.1 shows Fixed notes and an unchecked per-version choice", () => {
+test("13.0.1 shows Fixed notes", () => {
 	globalThis.game = { i18n: { lang: "ru", localize: (key) => key } };
 	const html = renderReleaseNote({
 		version: "13.0.1",
@@ -75,16 +75,14 @@ test("13.0.1 shows Fixed notes and an unchecked per-version choice", () => {
 	assert.match(html, /<h2>13\.0\.1<\/h2>/);
 	assert.match(html, /<h3>Fixed<\/h3>/);
 	assert.match(html, /Исправлен баг/);
-	assert.match(html, /type="checkbox" name="dismissVersion"/);
-	assert.doesNotMatch(html, /checked/);
 });
 
 test("upgrading from 13.0.1 shows the new 13.0.2 fixes", () => {
 	globalThis.game = { i18n: { lang: "ru", localize: (key) => key } };
-	const pending = getPendingReleaseNotes("13.0.1", "13.0.2");
+	const pending = getReleaseHistory("13.0.2");
 	assert.deepEqual(
 		pending.map(({ version }) => version),
-		["13.0.2"],
+		["13.0.2", "13.0.1"],
 	);
 	assert.match(
 		renderReleaseNote(pending[0]),
@@ -102,7 +100,7 @@ test("each catalog entry has both translations and supported categories", () => 
 		"Security",
 	]);
 	for (const [version, sections] of Object.entries(RELEASE_NOTES)) {
-		assert.match(version, /^\d+\.\d+\.\d+$/);
+		assert.match(version, /^\d+\.\d+(?:\.\d+)?$/);
 		for (const [category, changes] of Object.entries(sections)) {
 			assert.ok(categories.has(category));
 			for (const change of changes) {
@@ -177,15 +175,23 @@ test("an older world without a baseline can review 13.0.1", async () => {
 	assert.deepEqual(writes, []);
 });
 
-test("skipped releases are sorted by version regardless of catalog order", () => {
-	const notes = ["13.3.0", "13.2.0", "13.1.0"].map((version) => ({
-		version,
-		changes: [version],
-	}));
-	assert.deepEqual(
-		getPendingReleaseNotes("13.0.0", "13.2.0", notes).map(
-			({ version }) => version,
-		),
-		["13.1.0", "13.2.0"],
+test("one dialog includes the full history newest first and dismisses the installed version", async () => {
+	let dialogs = 0;
+	const { writes } = await startWorld(
+		"13.1",
+		{ lastSeenSystemVersion: "13.0.2", welcomed: true },
+		() => {},
+		async ({ content }) => {
+			dialogs++;
+			assert.deepEqual(
+				Array.from(content.matchAll(/<h2>(.*?)<\/h2>/g), (match) => match[1]),
+				["13.1", "13.0.2", "13.0.1"],
+			);
+			assert.equal(content.match(/type="checkbox"/g)?.length, 1);
+			assert.doesNotMatch(content, /checked/);
+			return true;
+		},
 	);
+	assert.equal(dialogs, 1);
+	assert.deepEqual(writes, [["lastSeenSystemVersion", "13.1"]]);
 });

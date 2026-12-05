@@ -1,5 +1,57 @@
 // Add each release once.
 export const RELEASE_NOTES = {
+	"13.1": {
+		Added: [
+			{
+				ru: "Добавлена верхняя панель тегов для более компактного отслеживания и управления тегами. Можно отключить в настройках.",
+				en: "A compact tag ribbon at the top of the screen lets you track and manage tags. You can turn it off in settings.",
+			},
+			{
+				ru: "Добавлен токен HUD для выбранных в сцене персонажей и испытаний. Можно закрепить для отдельных актёров из меню их листа (даже если токен HUD отключён в настройках). Добавлена горячая клавиша (по умолчанию N) для быстрого переключения видимости HUD назначенного персонажа.",
+				en: "Selecting a character or challenge token on the scene opens its HUD. You can pin an individual actor’s HUD from its sheet menu, even when the token HUD is disabled in settings. A keyboard shortcut (N by default) toggles your assigned character’s HUD.",
+			},
+			{
+				ru: "Лист персонажа теперь можно переключить в компактный режим и выбрать этот режим по умолчанию в настройках.",
+				en: "You can now switch a character sheet to compact mode and set it as the default in settings.",
+			},
+			{
+				ru: "В Темы Истории теперь можно добавлять статусы, включив соответствующую настройку в мире.",
+				en: "You can now add statuses to Story Themes when the corresponding world setting is enabled.",
+			},
+			{
+				ru: "Теги теперь можно добавить актёру перетасиванием на его токен, даже если он не выбран на сцене.",
+				en: "You can now add a tag to an actor by dragging it onto the actor’s token, even when the token is not selected.",
+			},
+			{
+				ru: "Добавлена настройка для включения видимости тегов у добавляемых на сцену токенов.",
+				en: "A new setting makes tags visible by default on tokens added to the scene.",
+			},
+		],
+		Changed: [
+			{
+				ru: "Изменение состояния тегов в окне броска стало более интуитивно понятным.",
+				en: "The controls for changing tag states in the roll window are now easier to use.",
+			},
+			{
+				ru: "Совместное действие перенесено в собственную вкладку в окне броска, и теперь отображается у игроков только когда GM запросил Совместный бросок.",
+				en: "Acting Together now has its own tab in the roll window. Players see it only when the GM requests a group roll.",
+			},
+		],
+		Fixed: [
+			{
+				ru: "После Совместного броска игрока корректно зачёркиваются использованные теги отношений и Содружества и начисляется опыт за слабости.",
+				en: "When a player makes a group roll, the system now correctly scratches the relationship and Fellowship tags used in the roll and awards experience for weaknesses.",
+			},
+			{
+				ru: "Рефлексия во время простоя сохраняет накопленный опыт темы при получении Улучшения.",
+				en: "Reflection during a Sojourn preserves the theme’s accumulated experience when it gains an Improvement.",
+			},
+			{
+				ru: "После удаления Содружества окно броска обновляет состав участников.",
+				en: "The roll window now updates its participant list when a Fellowship is deleted.",
+			},
+		],
+	},
 	"13.0.2": {
 		Fixed: [
 			{

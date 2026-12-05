@@ -15,34 +15,20 @@ export function renderReleaseNote(note) {
 				`<section><h3>${escapeHtml(category)}</h3><ul>${changes.map((change) => `<li>${escapeHtml(change[language] ?? change.en)}</li>`).join("")}</ul></section>`,
 		)
 		.join("");
-	return `<div class="litm--release-notes"><h2>${escapeHtml(note.version)}</h2>${sections}</div><label class="litm--release-notes-checkbox"><input type="checkbox" name="dismissVersion"> ${escapeHtml(game.i18n.localize("Litm.releaseNotes.dismiss-version"))}</label>`;
+	return `<section><h2>${escapeHtml(note.version)}</h2>${sections}</section>`;
 }
 
-/** Select release notes newer than the world's last seen version. */
-export function getPendingReleaseNotes(
-	lastSeenVersion,
-	currentVersion,
-	notes = RELEASE_NOTES,
-) {
+function renderReleaseNotes(notes) {
+	return `<div class="litm--release-notes">${notes.map(renderReleaseNote).join("")}</div><label class="litm--release-notes-checkbox"><input type="checkbox" name="dismissVersion"> ${foundry.utils.escapeHTML(game.i18n.localize("Litm.releaseNotes.dismiss-version"))}</label>`;
+}
+
+/** Select the full published history through the installed version, newest first. */
+export function getReleaseHistory(currentVersion) {
 	const isNewer = foundry.utils.isNewerVersion;
-	const releases = Array.isArray(notes)
-		? notes
-		: Object.entries(notes).map(([version, categories]) => ({
-				version,
-				categories,
-			}));
-	return releases
-		.filter(
-			({ version }) =>
-				isNewer(version, lastSeenVersion) && !isNewer(version, currentVersion),
-		)
-		.sort((a, b) =>
-			isNewer(a.version, b.version)
-				? 1
-				: isNewer(b.version, a.version)
-					? -1
-					: 0,
-		);
+	return Object.entries(RELEASE_NOTES)
+		.filter(([version]) => !isNewer(version, currentVersion))
+		.sort(([a], [b]) => (isNewer(a, b) ? -1 : isNewer(b, a) ? 1 : 0))
+		.map(([version, categories]) => ({ version, categories }));
 }
 
 /** Track system versions per world and show notes after future updates. */
@@ -90,26 +76,19 @@ export class ReleaseNotes {
 		const fromVersion = lastSeenVersion || FIRST_TRACKED_VERSION;
 		if (!foundry.utils.isNewerVersion(currentVersion, fromVersion)) return;
 
-		const pending = getPendingReleaseNotes(fromVersion, currentVersion);
-		for (const note of pending) {
-			if (!(await ReleaseNotes.#show(note))) return;
-			await game.settings.set(SYSTEM_ID, "lastSeenSystemVersion", note.version);
-		}
-		if (pending.at(-1)?.version !== currentVersion)
-			await game.settings.set(
-				SYSTEM_ID,
-				"lastSeenSystemVersion",
-				currentVersion,
-			);
+		const history = getReleaseHistory(currentVersion);
+		if (history.length && !(await ReleaseNotes.#show(history))) return;
+		await game.settings.set(SYSTEM_ID, "lastSeenSystemVersion", currentVersion);
 	}
 
-	static async #show(note) {
+	static async #show(notes) {
 		let dismissVersion = false;
 		return (
 			(await foundry.applications.api.DialogV2.wait({
 				classes: ["litm--release-notes-dialog"],
-				window: { title: game.i18n.localize("Litm.releaseNotes.title") },
-				content: renderReleaseNote(note),
+				window: { title: game.i18n.localize("Litm.releaseNotes.title"), resizable: true },
+				position: { width: 600 },
+				content: renderReleaseNotes(notes),
 				render: (_event, dialog) => {
 					const checkbox = dialog.element.querySelector(
 						".litm--release-notes-checkbox",
