@@ -224,6 +224,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		bind("[data-hud-grip]", "dblclick", () =>
 			actor.sheet.render({ force: true }),
 		);
+		bind("[data-hud-roll]", "click", () => actor.sheet.renderRollDialog());
 		bind("[data-hud-close]", "click", () => this.close());
 		bind("[data-hud-grip]", "pointerdown", (event) => {
 			if (event.button !== 0) return;

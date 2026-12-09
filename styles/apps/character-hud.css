@@ -450,8 +450,16 @@
 	& > button[data-add-backpack-tag] {
 		margin-right: 4px;
 	}
-	& > button[data-hud-close] {
+	& > button[data-hud-roll],
+	& > button[data-hud-close]:not([data-hud-roll] + button) {
 		margin-left: auto;
+	}
+	& > button[data-hud-roll] + button[data-hud-close] {
+		margin-left: 8px;
+	}
+	& > button[data-hud-roll] > i {
+		margin: 0;
+		line-height: 1;
 	}
 }
 

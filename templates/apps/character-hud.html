@@ -37,7 +37,9 @@
 <button type="button" data-add-backpack-tag data-tooltip="{{localize 'Litm.ui.add-tag'}}" aria-label="{{localize 'Litm.ui.add-tag'}}"><span class="litm--tm-add-icon litm--tm-add-icon-tag"></span></button>
 <button type="button" data-backpack-view="bag" aria-pressed="{{#if backpackArchive}}false{{else}}true{{/if}}">{{localize "Litm.other.backpack"}}</button>
 <button type="button" data-backpack-view="archive" aria-pressed="{{backpackArchive}}">{{localize "Litm.other.archive"}}</button>
-{{/if}}{{#if (eq section "notes")}}<button type="button" data-notice>{{localize "Litm.ui.notice-tag"}}</button>{{/if}}<button type="button" data-hud-close aria-label="{{localize 'Close'}}" data-tooltip="{{localize 'Close'}}"><i class="fas fa-xmark"></i></button></div>
+{{/if}}{{#if (eq section "notes")}}<button type="button" data-notice>{{localize "Litm.ui.notice-tag"}}</button>{{/if}}{{#unless challenge}}
+<button type="button" data-hud-roll aria-label="{{localize 'Litm.ui.roll'}}" data-tooltip="{{localize 'Litm.ui.roll'}}"><i class="fas fa-dice" aria-hidden="true"></i></button>
+{{/unless}}<button type="button" data-hud-close aria-label="{{localize 'Close'}}" data-tooltip="{{localize 'Close'}}"><i class="fas fa-xmark"></i></button></div>
 <div class="hud-content"{{#if (eq section "tags")}}{{#unless effects.length}} hidden{{/unless}}{{/if}}><div class="hud-scroll">
 {{#if (eq section "tags")}}
 <div class="hud-effects litm--ribbon-tags" data-ref="{{actor.uuid}}">
