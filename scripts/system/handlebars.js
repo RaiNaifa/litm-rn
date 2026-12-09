@@ -4,6 +4,10 @@ export class HandlebarsHelpers {
 	static register() {
 		info("Registering Handlebars Helpers...");
 
+		Handlebars.registerHelper("litmStatusTier", (values, value) =>
+			Array.isArray(values) ? values.findLastIndex(Boolean) + 1 : (value ?? 0),
+		);
+
 		Handlebars.registerHelper("litmPortrait", (src, { hash }) => {
 			const video = foundry.helpers.media.VideoHelper.hasVideoExtension(src);
 

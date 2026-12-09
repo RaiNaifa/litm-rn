@@ -1,3 +1,7 @@
+body.litm--show-status-values .litm--tm-tag-text[data-status-tier]:not(:read-write)::after {
+	content: "-" attr(data-status-tier);
+}
+
 #interface.theme-dark #combat,
 #interface.theme-dark #combat-popout,
 body.theme-dark #combat,

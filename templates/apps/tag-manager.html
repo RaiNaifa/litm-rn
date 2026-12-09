@@ -17,7 +17,7 @@
       contenteditable="{{ifThen (and (eq tag.id editingId) (eq ref @root.editingRef)) 'true' 'false'}}"
       data-id="{{tag.id}}" data-ref="{{ref}}"
       data-tag-type="{{tag.type}}" data-is-scratched="{{tag.isScratched}}"
-      >{{#if (or (eq tag.type 'powerCrispy') (eq tag.type 'powerTag') (eq tag.type 'themeCrispy') (eq tag.type 'themeTag'))}}<i class="litm--tm-type-icon" style="background-image:url('systems/litm-rn/assets/media/icons/weakness-marker-litm_inactive.svg')"></i>{{/if}}{{#if (eq tag.type 'weaknessTag')}}<i class="litm--tm-type-icon" style="background-image:url('systems/litm-rn/assets/media/icons/weakness-marker-litm_active.svg')"></i>{{/if}}<span class="litm--tm-tag-text">{{tag.name}}</span>
+      >{{#if (or (eq tag.type 'powerCrispy') (eq tag.type 'powerTag') (eq tag.type 'themeCrispy') (eq tag.type 'themeTag'))}}<i class="litm--tm-type-icon" style="background-image:url('systems/litm-rn/assets/media/icons/weakness-marker-litm_inactive.svg')"></i>{{/if}}{{#if (eq tag.type 'weaknessTag')}}<i class="litm--tm-type-icon" style="background-image:url('systems/litm-rn/assets/media/icons/weakness-marker-litm_active.svg')"></i>{{/if}}<span class="litm--tm-tag-text" {{#if (eq tag.type "status")}}data-status-tier="{{litmStatusTier tag.values tag.value}}"{{/if}}>{{tag.name}}</span>
     </div>
 
     {{! Right-aligned indicators block }}

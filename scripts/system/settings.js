@@ -221,6 +221,18 @@ export class LitmSettings {
 			default: false,
 			onChange: () => ui.combat?.render(),
 		});
+		const showStatusValues = (enabled) =>
+			document.body.classList.toggle("litm--show-status-values", enabled);
+		game.settings.register("litm-rn", "showStatusValues", {
+			name: "Litm.settings.showStatusValues",
+			hint: "Litm.settings.showStatusValues-hint",
+			scope: "client",
+			config: true,
+			type: Boolean,
+			default: true,
+			onChange: showStatusValues,
+		});
+		showStatusValues(game.settings.get("litm-rn", "showStatusValues"));
 		game.settings.register("litm-rn", "disableTokenHuds", {
 			name: "Litm.settings.disableTokenHuds",
 			hint: "Litm.settings.disableTokenHuds-hint",

@@ -287,6 +287,8 @@
 			"portrait-mode-challenge-hint": "Which image to show for Challenge actors in the Tag Manager.",
 			"showNewTokenTags": "Show Tags for New Tokens",
 			"showNewTokenTags-hint": "When a token is created on a scene, enable tag visibility for its actor on that scene.",
+			"showStatusValues": "Show tier in status names",
+			"showStatusValues-hint": "Append the roll value to status names in the tag manager, top ribbon, and token HUD, for example Wounded-3.",
 			"compactCharacterSheets": "Compact Character Sheets",
 			"compactCharacterSheets-hint": "Open character sheets in compact mode by default.",
 			"hideTagRibbon": "Hide Tag Panel",
