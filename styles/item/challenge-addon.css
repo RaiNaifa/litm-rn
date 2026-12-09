@@ -1587,7 +1587,11 @@
 		padding: 0;
 		border: 1px solid currentcolor;
 		border-radius: 50%;
-		background: radial-gradient(circle closest-side, var(--status-center, transparent) 68%, transparent 75%);
+		background: radial-gradient(
+			circle closest-side,
+			var(--status-center, transparent) 68%,
+			transparent 75%
+		);
 		box-shadow: none;
 		outline: none;
 		transition: filter 0.1s ease, transform 0.1s ease;

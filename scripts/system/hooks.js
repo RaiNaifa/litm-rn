@@ -1377,7 +1377,11 @@ export class LitmHooks {
 		for (const hook of ["createToken", "deleteToken", "updateToken"]) {
 			Hooks.on(hook, (token, changes) => {
 				if (token.parent?.id !== canvas.scene?.id) return;
-				if (hook === "updateToken" && !["hidden", "actorId", "actorLink"].some((key) => key in changes)) return;
+				if (
+					hook === "updateToken" &&
+					!["hidden", "actorId", "actorLink"].some((key) => key in changes)
+				)
+					return;
 				Hooks.callAll("litmStoryTagsUpdated");
 			});
 		}

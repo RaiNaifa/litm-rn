@@ -1903,7 +1903,8 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		try {
 			const sceneConfig = SharedStorage.readSceneConfig(canvas.scene) || {};
 			for (const entry of sceneConfig.actors || []) {
-				if (!game.user.isGM && isSceneActorHidden(entry, canvas.scene)) continue;
+				if (!game.user.isGM && isSceneActorHidden(entry, canvas.scene))
+					continue;
 				const refActor = this.#resolveRefActor(entry.ref);
 				if (!refActor) continue;
 				if (refActor.id === actor.id) continue;

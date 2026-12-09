@@ -6,7 +6,8 @@ const isNewerVersion = (left, right) => {
 	const a = left.split(".").map(Number);
 	const b = right.split(".").map(Number);
 	for (let index = 0; index < 3; index++) {
-		if (a[index] !== b[index]) return a[index] > b[index];
+		const difference = (a[index] ?? 0) - (b[index] ?? 0);
+		if (difference) return difference > 0;
 	}
 	return false;
 };

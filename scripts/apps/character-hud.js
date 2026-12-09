@@ -1,5 +1,5 @@
-import { bindNoticedTagSorting } from "../components/noticed-tag-sorting.js";
 import { createBackpackEffect } from "../actor/character/backpack-tags.js";
+import { bindNoticedTagSorting } from "../components/noticed-tag-sorting.js";
 import { cloneCollection } from "../data/keyed-collections.js";
 import { bindRoteCards, getActorRotes } from "../item/rote/rote-launcher.js";
 import { storyStatuses } from "../item/storytheme/statuses.js";

@@ -1,5 +1,33 @@
 // Add each release once.
 export const RELEASE_NOTES = {
+	"13.1.1": {
+		Added: [
+			{
+				ru: "Добавлена кнопка открытия Окна Броска в токен HUD персонажей.",
+				en: "You can now open the roll dialog window from the character token HUD.",
+			},
+			{
+				ru: "Добавлена настройка для отображения ранга статуса в его имени. По умолчанию включено.",
+				en: "A new setting shows the status tier alongside its name. It is enabled by default.",
+			},
+			{
+				ru: "Добавлена сортировка перетаскиванием для Замеченных тегов.",
+				en: "You can now drag Noticed Tags to reorder them.",
+			},
+		],
+		Changed: [
+			{
+				ru: "Теперь видимость актёров сцены в менеджере тегов привязана к видимости в сцене их токенов по умолчанию.",
+				en: "By default, the Tag Manager now shows or hides scene actors based on the visibility of their tokens.",
+			},
+		],
+		Fixed: [
+			{
+				ru: "Исправлен цвет текста выбранных в бросок токенов у игроков.",
+				en: "Tags in the token HUD now keep their text color when a player selects them for a roll.",
+			},
+		],
+	},
 	13.1: {
 		Added: [
 			{

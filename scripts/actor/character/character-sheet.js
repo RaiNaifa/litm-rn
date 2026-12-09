@@ -1,4 +1,3 @@
-import { bindNoticedTagSorting } from "../../components/noticed-tag-sorting.js";
 import { AvatarPositionApp } from "../../apps/avatar-position.js";
 import { requestBackgroundRender } from "../../apps/background-render.js";
 import { openCharacterHud } from "../../apps/character-hud.js";
@@ -7,6 +6,7 @@ import { HeroCreationApp } from "../../apps/hero-creation.js";
 import { PromiseFulfillmentApp } from "../../apps/promise-fulfillment.js";
 import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { ThemeAdvancementApp } from "../../apps/theme-advancement.js";
+import { bindNoticedTagSorting } from "../../components/noticed-tag-sorting.js";
 import { cloneCollection } from "../../data/keyed-collections.js";
 import {
 	cloneStoryRotes,
@@ -903,7 +903,11 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		this.#renderListeners = new (getOwningDocument(
 			this.element,
 		).defaultView.AbortController)();
-		bindNoticedTagSorting(this.element, this.actor, this.#renderListeners.signal);
+		bindNoticedTagSorting(
+			this.element,
+			this.actor,
+			this.#renderListeners.signal,
+		);
 		this.element
 			.querySelectorAll(".litm--advancement-tab")
 			.forEach((button) => {

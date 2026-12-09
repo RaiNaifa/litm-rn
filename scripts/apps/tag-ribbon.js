@@ -258,7 +258,10 @@ function createRibbon(host, manager) {
 	function refreshCard() {
 		const next = cards.get(currentKey)?.cloneNode(true);
 		if (!next) return closeCard();
-		popup.toggleAttribute("data-private-actor", next.hasAttribute("data-private-actor"));
+		popup.toggleAttribute(
+			"data-private-actor",
+			next.hasAttribute("data-private-actor"),
+		);
 		if (currentKey !== pinnedKey)
 			next.querySelector(".litm--tm-btn-row")?.remove();
 		else {
@@ -557,7 +560,8 @@ function createRibbon(host, manager) {
 			]);
 			anchor.dataset.ribbonKey = key;
 			card.dataset.cardKey = key;
-			if (anchor.hasAttribute("data-private-actor")) card.setAttribute("data-private-actor", "");
+			if (anchor.hasAttribute("data-private-actor"))
+				card.setAttribute("data-private-actor", "");
 			anchor.removeAttribute("data-tooltip");
 			for (const el of card.querySelectorAll("[data-tooltip]")) {
 				el.dataset.tooltipText = el.dataset.tooltip;

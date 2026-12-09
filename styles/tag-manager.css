@@ -1,4 +1,5 @@
-body.litm--show-status-values .litm--tm-tag-text[data-status-tier]:not(:read-write)::after {
+body.litm--show-status-values
+	.litm--tm-tag-text[data-status-tier]:not(:read-write)::after {
 	content: "-" attr(data-status-tier);
 }
 
@@ -1950,10 +1951,14 @@ body.theme-dark .application.litm--story-profile-settings {
 #ui-top .litm--tag-ribbon [data-ribbon-key] {
 	position: relative;
 }
-#ui-top .litm--tag-ribbon [data-ribbon-key][data-ribbon-pinned]:not(.litm--ribbon-portrait) {
+#ui-top
+	.litm--tag-ribbon
+	[data-ribbon-key][data-ribbon-pinned]:not(.litm--ribbon-portrait) {
 	box-shadow: 0 0 0 2px var(--litm-color-text-heading-gold);
 }
-#ui-top .litm--tag-ribbon [data-ribbon-key]:not(.litm--ribbon-portrait):hover::after {
+#ui-top
+	.litm--tag-ribbon
+	[data-ribbon-key]:not(.litm--ribbon-portrait):hover::after {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -1965,12 +1970,17 @@ body.theme-dark .application.litm--story-profile-settings {
 
 #ui-top .litm--tag-ribbon .litm--ribbon-portrait[data-private-actor],
 .litm--ribbon-popup[data-private-actor] {
-	--litm-portrait-border: var(--button-border-color, var(--color-light-5, #756655));
+	--litm-portrait-border: var(
+		--button-border-color,
+		var(--color-light-5, #756655)
+	);
 	border: 2px dashed var(--litm-portrait-border);
 }
 
-#ui-top .litm--tag-ribbon .litm--ribbon-portrait:is(:hover, :focus-visible, [data-ribbon-pinned]) {
-	border-color: var(--litm-portrait-border, var(--litm-color-text-heading-gold));
+#ui-top
+	.litm--tag-ribbon
+	.litm--ribbon-portrait:is(:hover, :focus-visible, [data-ribbon-pinned]) {
+	border-color: var(--litm-color-text-heading-gold);
 	outline: none;
 	box-shadow: none;
 }

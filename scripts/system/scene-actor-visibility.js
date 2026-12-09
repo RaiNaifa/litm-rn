@@ -7,5 +7,7 @@ export function sceneActorVisibility(entry) {
 export function isSceneActorHidden(entry, scene) {
 	const mode = sceneActorVisibility(entry);
 	if (mode !== "token") return mode === "hide";
-	return !scene?.tokens?.some((token) => !token.hidden && token.actor?.uuid === entry.ref);
+	return !scene?.tokens?.some(
+		(token) => !token.hidden && token.actor?.uuid === entry.ref,
+	);
 }
