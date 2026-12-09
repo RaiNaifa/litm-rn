@@ -5,6 +5,7 @@ import {
 	storyStatuses,
 } from "../item/storytheme/statuses.js";
 import { createPrivate } from "../system/private-creation.js";
+import { sceneActorVisibility, isSceneActorHidden } from "../system/scene-actor-visibility.js";
 import { SharedStorage } from "../system/shared-storage.js";
 import {
 	addOrStackActorStatus,
@@ -58,6 +59,8 @@ function finishEffectUpdate() {
 	deferredEffectManagers.clear();
 	for (const manager of pending) requestBackgroundRender(manager);
 }
+
+const visibilityIcons = { token: "fa-chess-pawn", show: "fa-eye", hide: "fa-eye-slash" };
 
 export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	static tabName = "combat";
@@ -475,7 +478,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 						isFellowshipMember(selectedFellowshipId, actor?.id));
 				if (data.makeActive) {
 					if (isPersistent) tokenTagVisibility.add(uuid);
-					else if (!exists) actors.push({ ref: uuid, hidden });
+					else if (!exists) actors.push({ ref: uuid, hidden, visibility: "token" });
 				} else {
 					actors = actors.filter((a) => a.ref !== uuid);
 					tokenTagVisibility.delete(uuid);
@@ -593,7 +596,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const storyThemes = (game.items?.contents ?? [])
 			.filter(
 				(item) =>
-					storyThemeIds.has(item.id) && canReadStoryTheme(item, game.user),
+					item.type === "story" && storyThemeIds.has(item.id),
 			)
 			.sort((a, b) => storyThemeOrder.get(a.id) - storyThemeOrder.get(b.id))
 			.map((item) => {
@@ -769,14 +772,17 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const sceneActors = (sceneConfig.actors || [])
 			.map((entry) => {
 				if (actorRefs.includes(entry.ref)) return null;
-				if (entry.hidden && !game.user.isGM) return null;
+				const hidden = isSceneActorHidden(entry, canvas.scene);
+				if (hidden && !game.user.isGM) return null;
 				const ctx = this.#buildActorContext(entry.ref);
 				if (!ctx) return null;
 				if (ctx.fellowshipId && game.items.get(ctx.fellowshipId)) return null;
 				return {
 					...ctx,
 					ref: entry.ref,
-					hidden: entry.hidden || false,
+					hidden,
+					visibilityIcon: visibilityIcons[sceneActorVisibility(entry)],
+					visibilityLabel: t(`Litm.ui.visibility-${sceneActorVisibility(entry)}`),
 					sceneControls: true,
 					collapseId: `actor-${entry.ref}`,
 				};
@@ -1574,7 +1580,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				if (!scene?.isView) return;
 				if (!game.user.isGM) return;
 				const ref = tokenDoc.actor?.uuid || tokenDoc.uuid;
-				if (!ref) return;
+				if (!ref || scene.tokens.some((other) => other.id !== tokenDoc.id && other.actor?.uuid === ref)) return;
 				const config = SharedStorage.readSceneConfig(scene);
 				const actors = (config.actors || []).filter((a) => a.ref !== ref);
 				if (actors.length === (config.actors || []).length) return;
@@ -1780,7 +1786,6 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		event.preventDefault();
 		event.stopPropagation();
 		const doc = getOwningDocument(trigger);
-		const win = getOwningWindow(trigger);
 		const theme =
 			trigger.dataset.tagType === "status"
 				? resolveStoryTheme(trigger.dataset.ref)
@@ -2018,8 +2023,14 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			);
 		}
 
+		this.#showContextMenu(menu, !!ribbon);
+	};
+
+	#showContextMenu(menu, topLayer) {
+		const doc = menu.ownerDocument;
+		const win = doc.defaultView;
 		doc.body.append(menu);
-		if (ribbon) {
+		if (topLayer) {
 			menu.popover = "manual";
 			menu.style.margin = "0";
 			menu.style.insetInlineEnd = "auto";
@@ -2034,11 +2045,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			if (rect.bottom > win.innerHeight)
 				menu.style.top = `${Math.max(8, win.innerHeight - rect.height - 8)}px`;
 		});
-		setTimeout(
-			() => doc.addEventListener("pointerdown", this.#onTagContextOutside),
-			0,
-		);
-	};
+		doc.addEventListener("pointerdown", this.#onTagContextOutside);
+	}
 
 	/** Start editing a visible ribbon tag in place. */
 	editRibbonTag(row) {
@@ -2215,14 +2223,40 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		await this.#setStoryConfig({ hiddenActors: hidden });
 	}
 
-	async "toggle-hidden"(event, target, { ref }) {
-		if (!game.user.isGM || !ref) return;
-		const config = this.#sceneConfig;
-		const actors = (config.actors || []).map((a) => {
-			if (a.ref === ref) return { ...a, hidden: !a.hidden };
-			return a;
-		});
-		await this.#setSceneConfig({ actors });
+	/** Open the scene actor visibility menu for the GM. */
+	"toggle-hidden"(event, target, { ref }) {
+		if (!game.user.isGM) return;
+		const scene = canvas.scene;
+		const entry = SharedStorage.readSceneConfig(scene).actors?.find((actor) => actor.ref === ref);
+		if (!entry) return;
+		this.#closeTagContextMenu();
+		const doc = target.ownerDocument;
+		const menu = doc.createElement("div");
+		menu.className = "litm--character-tag-menu";
+		menu.setAttribute("role", "menu");
+		const bounds = target.getBoundingClientRect();
+		menu.style.left = `${bounds.left}px`;
+		menu.style.top = `${bounds.bottom}px`;
+		for (const [mode, icon] of Object.entries(visibilityIcons)) {
+			const button = doc.createElement("button");
+			button.type = "button";
+			const selected = sceneActorVisibility(entry) === mode;
+			button.setAttribute("role", "menuitemradio");
+			button.setAttribute("aria-checked", String(selected));
+			button.innerHTML = `<i class="fas ${icon}" aria-hidden="true"></i><span></span>`;
+			button.querySelector("span").textContent = t(`Litm.ui.visibility-${mode}`);
+			if (selected) button.insertAdjacentHTML("beforeend", '<i class="fas fa-check" aria-hidden="true"></i>');
+			button.addEventListener("click", async () => {
+				this.#closeTagContextMenu();
+				const before = SharedStorage.readSceneConfig(scene);
+				const actors = before.actors.map((actor) =>
+					actor.ref === ref ? { ...actor, visibility: mode, hidden: mode === "hide" } : actor,
+				);
+				await this.#setSceneConfig({ actors }, { scene, before });
+			});
+			menu.append(button);
+		}
+		this.#showContextMenu(menu, true);
 	}
 
 	async "remove-actor"(event, target, { ref }) {
@@ -2273,7 +2307,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				tokenTagVisibility.add(ref);
 				continue;
 			}
-			newActors.push({ ref, hidden: !!token.document.hidden });
+			newActors.push({ ref, hidden: !!token.document.hidden, visibility: "token" });
 		}
 		if (
 			newActors.length === 0 &&
@@ -2360,7 +2394,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			actors = config.actors || [];
 			tokenTagVisibility.add(actorUuid);
 		} else {
-			actors = [...(config.actors || []), { ref: actorUuid, hidden }];
+			actors = [...(config.actors || []), { ref: actorUuid, hidden, visibility: "token" }];
 		}
 		await SharedStorage.updateSceneConfig(
 			scene,
@@ -2676,7 +2710,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	/** Open a Story Theme displayed in the global Story section. */
 	"open-story-theme"(event, target, { itemId }) {
 		const item = game.items?.get(itemId);
-		if (canReadStoryTheme(item, game.user)) item.sheet.render({ force: true });
+		if (item?.type === "story") item.sheet.render({ force: true });
 	}
 
 	/** Remove a Story Theme from the manager without deleting its world Item. */

@@ -1374,6 +1374,14 @@ export class LitmHooks {
 			LitmHooks.#tokenHudSessionEffects.clear();
 		});
 
+		for (const hook of ["createToken", "deleteToken", "updateToken"]) {
+			Hooks.on(hook, (token, changes) => {
+				if (token.parent?.id !== canvas.scene?.id) return;
+				if (hook === "updateToken" && !["hidden", "actorId", "actorLink"].some((key) => key in changes)) return;
+				Hooks.callAll("litmStoryTagsUpdated");
+			});
+		}
+
 		Hooks.on("createToken", (token) => {
 			if (
 				!game.settings.get("litm-rn", "showNewTokenTags") ||

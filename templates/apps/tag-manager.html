@@ -250,8 +250,9 @@
         {{#if actor.sceneControls}}
         {{#if @root.isGM}}
         <button type="button" data-action="toggle-hidden" data-ref="{{actor.ref}}"
-          data-tooltip="{{localize (ifThen actor.hidden 'Litm.tags.show' 'Litm.tags.hide')}}">
-          <i class="fas {{ifThen actor.hidden 'fa-eye-slash' 'fa-eye'}}"></i>
+          aria-haspopup="menu" aria-label="{{actor.visibilityLabel}}" data-tooltip="{{actor.visibilityLabel}}">
+          <span class="litm--visibility-icon"><i class="fas {{actor.visibilityIcon}}" aria-hidden="true"></i>
+          <i class="fas fa-caret-down litm--visibility-caret" aria-hidden="true"></i></span>
         </button>
         {{/if}}
         {{else if @root.isGM}}
@@ -341,7 +342,7 @@
 </div>
 <div class="litm--ribbon-actors">
   {{#each ribbon.actors}}
-  <button type="button" class="litm--ribbon-portrait" data-ref="{{ref}}" data-tooltip-direction="DOWN" aria-label="{{name}}">
+  <button type="button" class="litm--ribbon-portrait" {{#if (or hidden hideFromPlayers)}}data-private-actor{{/if}} data-ref="{{ref}}" data-tooltip-direction="DOWN" aria-label="{{name}}">
     {{litmPortrait img}}
     <template><div class="litm litm--ribbon-card" data-actor-card data-ref="{{ref}}">
       <strong>{{name}}</strong>

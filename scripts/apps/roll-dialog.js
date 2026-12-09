@@ -3,6 +3,7 @@ import {
 	resolveStoryTheme,
 	storyStatuses,
 } from "../item/storytheme/statuses.js";
+import { isSceneActorHidden } from "../system/scene-actor-visibility.js";
 import { SharedStorage } from "../system/shared-storage.js";
 import { Sockets } from "../system/sockets.js";
 import {
@@ -1902,7 +1903,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		try {
 			const sceneConfig = SharedStorage.readSceneConfig(canvas.scene) || {};
 			for (const entry of sceneConfig.actors || []) {
-				if (entry.hidden && !game.user.isGM) continue;
+				if (!game.user.isGM && isSceneActorHidden(entry, canvas.scene)) continue;
 				const refActor = this.#resolveRefActor(entry.ref);
 				if (!refActor) continue;
 				if (refActor.id === actor.id) continue;
