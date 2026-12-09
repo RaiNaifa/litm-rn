@@ -1,3 +1,4 @@
+import { bindNoticedTagSorting } from "../../components/noticed-tag-sorting.js";
 import { AvatarPositionApp } from "../../apps/avatar-position.js";
 import { requestBackgroundRender } from "../../apps/background-render.js";
 import { openCharacterHud } from "../../apps/character-hud.js";
@@ -902,6 +903,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		this.#renderListeners = new (getOwningDocument(
 			this.element,
 		).defaultView.AbortController)();
+		bindNoticedTagSorting(this.element, this.actor, this.#renderListeners.signal);
 		this.element
 			.querySelectorAll(".litm--advancement-tab")
 			.forEach((button) => {

@@ -18,7 +18,7 @@
 					<div class="litm--theme-front">
 						<ul class="litm--noticed-tags">
 							{{#each notesCard.tags as |tag|}}
-							<li>
+							<li data-sort-noticed="{{tag.id}}">
 								<span class="litm--noticed-tag-name" contenteditable="{{ifThen (eq @root.editingNoticedTagId tag.id) 'true' 'false'}}"
 									data-noticed-tag-editor="{{tag.id}}">{{#if (eq @root.editingNoticedTagId tag.id)}}{{#unless (eq @root.blankEditingNoticedTagId tag.id)}}{{tag.name}}{{/unless}}{{else}}{{{tag.enrichedName}}}{{/if}}</span>
 								<button type="button" data-click="remove-noticed-tag" data-id="{{tag.id}}"

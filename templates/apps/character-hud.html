@@ -89,7 +89,7 @@
 {{#each specials}}<div class="hud-special"><button type="button" class="litm--tm-special-btn" data-share="{{id}}" aria-label="{{localize 'Litm.ui.send-to-chat'}}" data-tooltip="{{localize 'Litm.ui.send-to-chat'}}"><img src="systems/litm-rn/assets/media/icons/special_icn.svg" alt=""></button><details><summary>{{name}}</summary>{{{enrichedDescription}}}</details></div>{{/each}}
 </section>{{/each}}
 {{#if (eq section "notes")}}
-<ul class="litm--noticed-tags">{{#each noticed}}<li>
+<ul class="litm--noticed-tags">{{#each noticed}}<li data-sort-noticed="{{id}}">
 	<span class="litm--noticed-tag-name" data-noticed-id="{{id}}">{{{enrichedName}}}</span>
 	<button type="button" data-remove-noticed="{{id}}" data-tooltip="{{localize 'Litm.ui.remove-tag'}}" aria-label="{{localize 'Litm.ui.remove-tag'}}"><i class="fas fa-times"></i></button>
 	{{#unless @last}}<span class="litm--noticed-tag-comma">,</span>{{/unless}}

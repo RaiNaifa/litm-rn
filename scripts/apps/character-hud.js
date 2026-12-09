@@ -1,3 +1,4 @@
+import { bindNoticedTagSorting } from "../components/noticed-tag-sorting.js";
 import { createBackpackEffect } from "../actor/character/backpack-tags.js";
 import { cloneCollection } from "../data/keyed-collections.js";
 import { bindRoteCards, getActorRotes } from "../item/rote/rote-launcher.js";
@@ -221,6 +222,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 				.querySelectorAll(selector)
 				.forEach((el) => el.addEventListener(event, fn));
 		if (!actor?.isOwner) return;
+		bindNoticedTagSorting(root, actor);
 		bind("[data-hud-grip]", "dblclick", () =>
 			actor.sheet.render({ force: true }),
 		);
