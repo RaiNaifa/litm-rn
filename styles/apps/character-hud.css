@@ -235,9 +235,6 @@
 		max-width: 100%;
 		font-size: var(--font-size-12);
 	}
-	& .hud-effects .litm--tm-tag-item[data-selected] .litm--tm-tag-text {
-		color: var(--hud-ink);
-	}
 	& .hud-limit-card {
 		--litm-ribbon-background: rgba(11, 10, 19, 0.9);
 		position: fixed;
@@ -392,12 +389,6 @@
 		display: grid;
 		margin: 0;
 	}
-}
-.application.litm--character-hud
-	.hud-group-tags
-	[data-selected]
-	.litm--tm-tag-text {
-	color: var(--hud-ink);
 }
 .application.litm--character-hud .hud-power-marker {
 	background-image: url("../../assets/media/icons/weakness-marker-litm_inactive.svg");

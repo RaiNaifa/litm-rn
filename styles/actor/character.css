@@ -2326,7 +2326,7 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 	}
 
 	& button.litm--tm-popup-status-btn {
-		position: relative;
+		box-sizing: border-box;
 		width: 16px;
 		height: 16px;
 		min-width: 16px;
@@ -2334,23 +2334,13 @@ body.litm--tour-unfocused :is(#tour-fade, .tour-fade, .tour-overlay) {
 		padding: 0;
 		border: 1px solid currentcolor;
 		border-radius: 50%;
-		background: transparent;
+		background: radial-gradient(circle closest-side, var(--status-center, transparent) 68%, transparent 75%);
 		box-shadow: none;
 		outline: none;
 		transition: filter 0.1s ease, transform 0.1s ease;
 
 		&.filled {
-			background: transparent;
-			box-shadow: none;
-		}
-
-		&.filled::after {
-			content: "";
-			position: absolute;
-			inset: 2px;
-			border-radius: 50%;
-			background: currentcolor;
-			pointer-events: none;
+			--status-center: currentcolor;
 		}
 
 		&:hover,
