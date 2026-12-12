@@ -174,7 +174,7 @@ export class LitmSettings {
 			scope: "world",
 			config: true,
 			type: Boolean,
-			default: false,
+			default: true,
 		});
 		game.settings.register("litm-rn", "compactCharacterSheets", {
 			name: "Litm.settings.compactCharacterSheets",

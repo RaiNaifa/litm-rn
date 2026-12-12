@@ -237,7 +237,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	#blankEditingNoticedTagId = null;
 	#notesCardExpanded = false;
 	#compact = false;
-	#trackingCardsExpanded = false;
+	#trackingCardsExpanded = true;
 	#draggedEffectType = null;
 	#eventDocument = null;
 	#onDocumentEffectDragStart = (event) => {
