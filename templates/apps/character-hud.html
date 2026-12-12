@@ -47,19 +47,16 @@
 	{{#if (eq type "limit")}}
 	<div class="litm--tm-limit-wrapper" data-limit-id="{{id}}" data-ref="{{@root.actor.uuid}}">
 		{{> hudEffect}}
-		{{#if containedStatuses.length}}<aside class="litm--ribbon-popup hud-limit-card" popover="manual">
-			<div class="litm--ribbon-card">
-				<strong>{{name}}</strong>
-				<div class="litm--tm-tag-list">{{#each containedStatuses}}{{> hudEffect}}{{/each}}</div>
-			</div>
-		</aside>{{/if}}
+		{{#if containedStatuses.length}}
+		<div class="litm--tm-limit-contents">{{#each containedStatuses}}{{> hudEffect}}{{/each}}</div>
+		{{/if}}
 	</div>
 	{{else}}{{> hudEffect}}{{/if}}
 {{/each}}
 </div>
 {{else}}
 {{#each threats}}
-<details class="hud-text-section"><summary>{{name}}</summary>
+<details class="hud-text-section" data-threat="{{id}}" {{#if open}}open{{/if}}><summary>{{name}}</summary>
 	<div class="hud-text-description">{{description}}</div>
 	{{#each consequences}}<div class="hud-consequence"><img src="systems/litm-rn/assets/media/icons/litm_fail_icn.svg" alt=""><div>{{{this}}}</div></div>{{/each}}
 </details>

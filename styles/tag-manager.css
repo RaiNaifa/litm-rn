@@ -1481,6 +1481,33 @@ body.theme-dark .application.litm--story-profile-settings {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+
+	}
+
+	& .hud-effects {
+		& .litm--tm-limit-contents {
+			flex-flow: row wrap;
+			gap: 2px 3px;
+
+			& > .litm--tm-tag-item {
+				flex: 1 1 auto;
+			}
+		}
+		& .litm--tm-tag-item {
+			&.litm--tm-drag-over-before::before,
+			&.litm--tm-drag-over-after::after {
+				top: 0;
+				bottom: 0;
+				width: 2px;
+				height: auto;
+			}
+			&.litm--tm-drag-over-before::before {
+				right: auto;
+			}
+			&.litm--tm-drag-over-after::after {
+				left: auto;
+			}
+		}
 	}
 
 	&

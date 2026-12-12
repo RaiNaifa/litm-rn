@@ -32,6 +32,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 	};
 
 	section = "tags";
+	openThreats = new Set();
 	backpackArchive = false;
 
 	get title() {
@@ -161,6 +162,8 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 				section === "threats" &&
 				(await Promise.all(
 					actor.itemTypes.threat.map(async (item) => ({
+						id: item.id,
+						open: this.openThreats.has(item.id),
 						name: item.name,
 						description: item.system.threat,
 						consequences: await Promise.all(
@@ -273,6 +276,12 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			if (this.id === sharedHudId)
 				sharedSectionByActorType.set(actor.type, this.section);
 			this.render();
+		});
+		bind("details[data-threat]", "toggle", (event) => {
+			const details = event.currentTarget;
+			if (!details.isConnected || this.actor !== actor) return;
+			if (details.open) this.openThreats.add(details.dataset.threat);
+			else this.openThreats.delete(details.dataset.threat);
 		});
 		bind("details[data-secret]", "toggle", (event) => {
 			if (!event.currentTarget.isConnected || this.actor !== actor) return;
@@ -401,9 +410,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			event.stopPropagation();
 			actor.sheet.openHudTagMenu(event);
 		});
-		for (const wrapper of root.querySelectorAll(
-			"[data-limit-id], [data-hud-story]",
-		)) {
+		for (const wrapper of root.querySelectorAll("[data-hud-story]")) {
 			const card = wrapper.querySelector(".hud-limit-card");
 			if (!card) continue;
 			const show = () => {
@@ -425,14 +432,33 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			const target = e.currentTarget.querySelector(".litm--tm-tag-name");
 			return manager[selectAction](e, target, target.dataset);
 		});
-		for (const type of [
-			"contextmenu",
-			"dragstart",
-			"dragend",
-			"dragover",
-			"drop",
-		])
-			bind("[data-effect]", type, (e) => manager.handleRibbonTagEvent(e));
+		bind("[data-effect]", "contextmenu", (event) => manager.handleRibbonTagEvent(event));
+		for (const type of ["dragstart", "dragend", "dragover", "drop"]) {
+			bind(".hud-body", type, async (event) => {
+				if (!event.target.closest(".hud-effects")) {
+					if (type !== "dragover" && type !== "drop") return;
+					if (!event.dataTransfer.types.includes("application/litm-tag-manager")) return;
+					const source = event.currentTarget.querySelector(
+						".hud-effects .litm--tm-limit-contents [data-effect].litm--tm-dragging",
+					);
+					if (!source) return;
+					event.preventDefault();
+					event.stopPropagation();
+					if (type === "dragover") {
+						event.dataTransfer.dropEffect = "copy";
+						return;
+					}
+					await manager.detachRibbonStatus(
+						actor.uuid, source.closest("[data-limit-id]").dataset.limitId, source.dataset.effect,
+					);
+					if (this.rendered) await this.render();
+					return;
+				}
+				event.stopPropagation();
+				await manager.handleRibbonTagEvent(event);
+				if (type === "drop" && this.rendered) await this.render();
+			});
+		}
 		bind("[data-create]", "click", async (e) => {
 			const button = e.currentTarget;
 			if (this.creatingEffect) return;
@@ -633,7 +659,10 @@ export function openCharacterHud(actor, shared = false) {
 	const app = windows.get(id) ?? new CharacterHud({ id });
 
 	if (shared) app.section = sharedSectionByActorType.get(actor.type) ?? "tags";
-	if (app.actor !== actor) app.openSecrets = null;
+	if (app.actor !== actor) {
+		app.openSecrets = null;
+		app.openThreats.clear();
+	}
 	if (app.actor !== actor || app.selectionHidden) {
 		app.backpackArchive = false;
 	}
