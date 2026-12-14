@@ -23,7 +23,7 @@
 							{{#if backpack.archiveContents.length}}
 							<ul class="litm--theme-tags">
 								{{#each backpack.archiveContents as |tag|}}
-								<li class="litm--theme-tag embedded" data-id="{{tag.id}}">
+								<li class="litm--theme-tag embedded" data-bag-sort="backpackArchive" data-id="{{tag.id}}">
 									<div class="litm--theme-tag-button" data-context="tag-menu" data-archive-tag data-id="{{tag.id}}">
 										<span class="tag--name"
 											contenteditable="{{ifThen (eq @root.editingBackpackTagId tag.id) 'true' 'false'}}"
@@ -42,16 +42,16 @@
 										<button class="litm--collapse-btn" type="button" data-click="toggle-collapse" data-target="{{story.data._id}}">
 											<i class="fas {{#if story.collapsed}}fa-angle-right{{else}}fa-angle-down{{/if}}"></i>
 										</button>
-										<div class="litm--theme-title"><span class="litm--theme-name"><span class="litm--story-title-text">{{#if (includes @root.activeRoteTagIds story.data.system.themeTag.id)}}<i class="litm--rote-indicator fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>{{/if}}{{story.data.system.themeTag.name}}</span></span></div>
+										<div class="litm--theme-title" data-bag-sort="story" data-id="{{story.data._id}}"><span class="litm--theme-name" data-context="tag-menu" data-id="{{story.data.system.themeTag.id}}"><span class="litm--story-title-text">{{#if (includes @root.activeRoteTagIds story.data.system.themeTag.id)}}<i class="litm--rote-indicator fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>{{/if}}{{story.data.system.themeTag.name}}</span></span></div>
 									</div>
 									<div class="litm--story-tags-collapsible {{#if story.collapsed}}litm--collapsed{{/if}}" data-collapse-id="{{story.data._id}}">
 										<ul class="taglist-stories">
 											{{#each story.data.system.powerTags as |tag|}}
-											<li class="litm--theme-tag embedded"><div class="litm--theme-tag-button"><span class="tag--name">{{#if (includes @root.activeRoteTagIds tag.id)}}<i class="litm--rote-indicator fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>{{/if}}{{tag.name}}</span></div></li>
+											<li class="litm--theme-tag embedded"><div class="litm--theme-tag-button" data-theme-tag-sort="powerTags" data-id="{{tag.id}}"><span class="tag--name">{{#if (includes @root.activeRoteTagIds tag.id)}}<i class="litm--rote-indicator fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>{{/if}}{{tag.name}}</span></div></li>
 											{{/each}}
 										</ul>
 										{{#each story.data.system.weakness as |tag|}}
-											<div class="litm--weakness"><span class="litm--weakness-part">{{tag.name}}</span></div>
+											<div class="litm--weakness" data-theme-tag-sort="weaknessTags" data-id="{{tag.id}}"><span class="litm--weakness-part">{{tag.name}}</span></div>
 										{{/each}}
 										{{#each story.data.system.statuses as |status|}}
 											<button type="button" class="litm--story-status-summary" data-click="select" data-context="story-status-menu"
@@ -73,7 +73,7 @@
 							<ul class="litm--theme-tags" data-tooltip="{{localize 'Litm.ui.tag-context-hint'}}"
 								data-tooltip-direction="LEFT">
 								{{#each backpack.contents as |tag|}}
-								<li class="litm--theme-tag embedded" data-id="{{tag.id}}">
+								<li class="litm--theme-tag embedded" data-bag-sort="backpackTags" data-id="{{tag.id}}">
 									<button type="button" class="litm--theme-tag-button"
 										data-id="{{tag.id}}" data-context="tag-menu"
 										{{#if (includes @root.rollTags tag.id)}}data-selected{{/if}}
@@ -112,7 +112,7 @@
 								<li class="litm--backpack-story-item litm--story-{{story.data.system.level}}"
 									data-id="{{story.data._id}}" data-tooltip="{{localize 'Litm.ui.tag-context-hint'}}"
 									data-tooltip-direction="LEFT">
-									<div class="litm--theme-title-wrapper">
+									<div class="litm--theme-title-wrapper" data-bag-sort="story" data-id="{{story.data._id}}">
 										<button class="litm--collapse-btn" data-click="toggle-collapse" data-target="{{story.data._id}}">
 											<i class="fas {{#if story.collapsed}}fa-angle-right{{else}}fa-angle-down{{/if}}"></i>
 										</button>
@@ -136,12 +136,12 @@
 										data-tooltip-direction="LEFT">
 										<ul class="taglist-stories">
 											{{#each story.data.system.powerTags as |tag|}}
-												{{> systems/litm-rn/templates/partials/tag.html tag=tag key=@key path=(concat 'items.' ../story.data._id '.system.powerTags') embedded=true contextMenu=true}}
+												{{> systems/litm-rn/templates/partials/tag.html tag=tag key=@key path=(concat 'items.' ../story.data._id '.system.powerTags') embedded=true contextMenu=true sortThemeTag=true}}
 											{{/each}}
 										</ul>
 										{{#each story.data.system.weakness as |tag|}}
 											<button type="button" class="litm--weakness {{#if (includes @root.helpingTags tag.id 'id')}}litm--theme-helping-tag{{/if}}"
-												data-context="tag-menu"
+												data-theme-tag-sort="weaknessTags" data-context="tag-menu"
 												data-id="{{tag.id}}"
 												{{#if (includes @root.rollTags tag.id 'id')}}data-selected{{/if}}>
 												<span class="litm--weakness-part" data-click="select" data-id="{{tag.id}}">{{#if tag.isPrivate}}<i

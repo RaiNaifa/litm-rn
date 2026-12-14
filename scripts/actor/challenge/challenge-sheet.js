@@ -1,3 +1,4 @@
+import { actorDropData } from "../../components/tag-drag-data.js";
 import { openCharacterHud } from "../../apps/character-hud.js";
 import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { normalizeSpecialText } from "../../data/specials.js";
@@ -1892,7 +1893,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		if (!dragData) return super._onDrop(dragEvent);
 		let data;
 		try {
-			data = JSON.parse(dragData);
+			data = actorDropData(JSON.parse(dragData));
 		} catch {
 			return super._onDrop(dragEvent);
 		}

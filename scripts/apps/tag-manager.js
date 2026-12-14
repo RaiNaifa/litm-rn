@@ -1,3 +1,4 @@
+import { writeTagDragData } from "../components/tag-drag-data.js";
 import { RollTargetPopup } from "../apps/roll-target-popup.js";
 import {
 	changeStoryStatus,
@@ -3345,8 +3346,12 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			value: tagData.value,
 			isScratched: false,
 		};
-		event.dataTransfer.setData("text/plain", JSON.stringify(dragData));
-		event.dataTransfer.effectAllowed = "copy";
+		if (["tag", "status"].includes(dragData.type)) {
+			writeTagDragData(event, dragData, { sourceActorUuid: ref, sourceTagId: tagId });
+		} else {
+			event.dataTransfer.setData("text/plain", JSON.stringify(dragData));
+			event.dataTransfer.effectAllowed = "copy";
+		}
 
 		// Also store internal drag metadata
 		event.dataTransfer.setData(
@@ -3594,6 +3599,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			if (actorRef) {
 				const actor = this.#resolveActor(actorRef);
 				if (actor) {
+					if (data.sourceActorUuid === actor.uuid) return;
 					if (data.type === "limit" && actor.type === "journey") return;
 					// Block might tags on character actors
 					if (data.type === "might" && actor.type === "character") {

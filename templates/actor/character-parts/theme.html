@@ -63,7 +63,7 @@
 								data-tooltip-direction="LEFT">
 								<ul class="litm--theme-tags">
 									{{#each item.data.system.powerTags as |tag idx|}}
-										{{> systems/litm-rn/templates/partials/tag.html tag=tag key=idx path=(concat 'system.themes.' ../item.themeIndex '.powerTags') embedded=true contextMenu=true}}
+										{{> systems/litm-rn/templates/partials/tag.html tag=tag key=idx path=(concat 'system.themes.' ../item.themeIndex '.powerTags') embedded=true contextMenu=true sortThemeTag=true}}
 									{{/each}}
 									{{#if @root.showDraftTags}}
 										{{#each item.data.system.draftTags as |draft|}}
@@ -77,7 +77,7 @@
 								{{#each item.data.system.weaknessTags as |tag|}}
 									<button type="button"
 										class="litm--weakness {{#if (includes @root.helpingTags tag.id 'id')}}litm--theme-helping-tag{{/if}}"
-										data-context="tag-menu"
+										data-theme-tag-sort="weaknessTags" data-context="tag-menu"
 										data-id="{{tag.id}}"
 										{{#if (includes @root.rollTags tag.id)}}data-selected{{/if}}>
 										<span class="litm--weakness-part" data-click="select" data-id="{{tag.id}}">{{#if tag.isPrivate}}<i

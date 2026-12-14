@@ -113,11 +113,20 @@
 			display: none;
 		}
 
+		& .menu-container,
 		& menu {
 			position: absolute;
-			top: 2px;
-			left: 0;
+			inset: 2px auto auto 0;
+			width: 28px;
+			height: 28px;
 			z-index: 2;
+		}
+
+		& .menu-container {
+			& menu { inset: 0; }
+		}
+
+		& menu {
 			padding: 0;
 			background: none;
 			display: block;

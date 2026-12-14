@@ -1,3 +1,4 @@
+import { actorDropData, writeTagDragData } from "../components/tag-drag-data.js";
 import { TokenTooltip } from "../apps/token-tooltip.js";
 import { decodeCollectionData } from "../data/keyed-collections.js";
 import {
@@ -872,8 +873,18 @@ export class LitmHooks {
 
 	static #listenToTagDragTransfer() {
 		Hooks.on("ready", () => {
+			document.addEventListener("dragenter", event => {
+				if (event.dataTransfer?.types.includes("application/x-litm-tag") &&
+					event.target.closest?.("#board, .litm--character, .litm--challenge, .litm--ribbon-tags, [data-tag-id], [data-sort-noticed]")) {
+					event.preventDefault();
+				}
+			});
 			document.addEventListener("dragstart", (event) => {
-				const target = event.target;
+				const origin = event.target.closest ? event.target : event.target.parentElement;
+				if (!origin || event.dataTransfer.getData("text/plain").startsWith('{"')) return;
+				const target = origin.closest(".litm--special-link-name, .litm--tag, .litm--status, .litm--might")
+					?? origin.closest("[data-sort-noticed]")?.querySelector(".litm--tag, .litm--status, .litm--might");
+				if (!target) return;
 				const specialLinkName = target.closest(".litm--special-link-name");
 				if (specialLinkName) {
 					const data = {
@@ -903,38 +914,17 @@ export class LitmHooks {
 					target.classList.contains("litm--tag") ||
 					target.classList.contains("litm--status")
 				) {
-					const matches = `{${text}}`.matchAll(CONFIG.litm.regexp.tagStringRe);
-					const match = [...matches][0];
-					if (!match) return;
-
 					if (target.classList.contains("litm--tag")) {
-						const [, tag] = match;
-						const isWeakness = target.dataset.enrichedTagType === "weaknessTag";
-						const data = {
-							id: foundry.utils.randomID(),
-							name: tag,
-							type: isWeakness ? "weaknessTag" : "tag",
-							isScratched: false,
-							isHindering: isWeakness,
-							...journeySource,
-						};
-						event.dataTransfer.setData("text/plain", JSON.stringify(data));
+						const type = target.dataset.enrichedTagType === "weaknessTag" ? "weaknessTag" : "tag";
+						writeTagDragData(event, { name: text, type }, journeySource);
 					} else {
-						const [, tag, status] = match;
-						const data = {
-							id: foundry.utils.randomID(),
-							name: tag,
-							type: "status",
-							values: Array(6)
-								.fill(null)
-								.map((_, i) =>
-									Number.parseInt(status) === i + 1 ? status : null,
-								),
-							isScratched: false,
-							value: status || 0,
-							...journeySource,
-						};
-						event.dataTransfer.setData("text/plain", JSON.stringify(data));
+						const suffix = text.match(/-(\d+)$/u);
+						const value = Number(target.dataset.statusTier ?? suffix?.[1] ?? 0);
+						const name = target.dataset.tagName ?? (suffix ? text.slice(0, suffix.index) : text);
+						writeTagDragData(event, {
+							name, type: "status", value,
+							values: Array.from({ length: 6 }, (_, index) => index + 1 === value ? value : null),
+						}, journeySource);
 					}
 				} else if (target.classList.contains("litm--might")) {
 					const matches = `{${text}}`.matchAll(
@@ -1078,7 +1068,8 @@ export class LitmHooks {
 		return LitmHooks.#parseTokenEffectData(data);
 	}
 
-	static #parseTokenEffectData(data) {
+	static #parseTokenEffectData(payload) {
+		const data = actorDropData(payload);
 		const name = typeof data?.name === "string" ? data.name.trim() : "";
 		if (!name) return null;
 		if (data.type === "status") {
@@ -1091,10 +1082,10 @@ export class LitmHooks {
 				valuesLevel > 0 || !Number.isFinite(rawValue)
 					? valuesLevel
 					: Math.max(0, Math.min(6, Math.trunc(rawValue)));
-			return { name, type: "status", value };
+			return { name, type: "status", value, sourceActorUuid: data.sourceActorUuid };
 		}
 		if (["tag", "weaknessTag", "powerTag", "themeTag"].includes(data.type)) {
-			return { name, type: "tag", value: null };
+			return { name, type: "tag", value: null, isHindering: data.isHindering, sourceActorUuid: data.sourceActorUuid };
 		}
 		return null;
 	}
@@ -1102,7 +1093,7 @@ export class LitmHooks {
 	static #addTagDropToTokens() {
 		Hooks.on("dropCanvasData", async (canvas, data, event) => {
 			const parsed = LitmHooks.#parseTokenEffectData(data);
-			if (!parsed) return;
+			if (!parsed && data.type !== "Item") return;
 
 			const x = Number(data?.x);
 			const y = Number(data?.y);
@@ -1125,6 +1116,14 @@ export class LitmHooks {
 			];
 			if (!actors.length) return;
 
+			if (data.type === "Item") {
+				const item = await CONFIG.Item.documentClass.fromDropData(data);
+				if (item?.type !== "story") return;
+				for (const actor of actors) {
+					if (actor.type === "character") await actor.sheet.copyStoryTheme?.(item);
+				}
+				return;
+			}
 			for (const actor of actors)
 				await LitmHooks.#addTokenHudEffect(actor, parsed, event);
 			Hooks.callAll("litmStoryTagsUpdated", { source: "canvasTokenDrop" });
@@ -1157,6 +1156,7 @@ export class LitmHooks {
 	}
 
 	static async #addTokenHudEffect(actor, parsed, event) {
+		if (parsed.sourceActorUuid === actor.uuid) return;
 		const existing = LitmHooks.#findTokenHudEffect(
 			actor,
 			parsed.type,
@@ -1183,7 +1183,6 @@ export class LitmHooks {
 						"flags.litm-rn.values": values,
 					},
 				],
-				{ render: false },
 			);
 			return;
 		}
@@ -1201,14 +1200,13 @@ export class LitmHooks {
 									? LitmHooks.#makeTokenHudStatusValues(parsed.value)
 									: undefined,
 							isScratched: false,
-							isHindering: false,
+							isHindering: parsed.isHindering ?? false,
 							isCrispy: false,
 							isPrivate: createPrivate(event),
 						},
 					},
 				},
 			],
-			{ render: false },
 		);
 	}
 

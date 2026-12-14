@@ -1,3 +1,7 @@
+import { backpackEffectTransferType, writeTagDragData } from "../components/tag-drag-data.js";
+import { bindThemeTagSorting } from "../components/theme-tag-sorting.js";
+import { bindBackpackSorting } from "../components/backpack-sorting.js";
+import { confirmDelete } from "../utils.js";
 import { createBackpackEffect } from "../actor/character/backpack-tags.js";
 import { bindNoticedTagSorting } from "../components/noticed-tag-sorting.js";
 import { cloneCollection } from "../data/keyed-collections.js";
@@ -34,6 +38,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 	section = "tags";
 	openThreats = new Set();
 	backpackArchive = false;
+	#backpackListeners;
 
 	get title() {
 		return game.i18n.localize(
@@ -64,12 +69,14 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 		if (section === "themes") {
 			for (const theme of system.themes.filter((theme) => !theme.isEmpty)) {
-				const power = [theme.themeTag, ...theme.powerTags]
-					.filter(Boolean)
-					.map((tag) => ({ ...tag, type: "powerTag" }));
+				const power = theme.powerTags.map(tag => ({
+					...tag, type: "powerTag", sortField: "powerTags",
+				}));
+				if (theme.themeTag) power.unshift({ ...theme.themeTag, type: "powerTag" });
 				const weakness = theme.weaknessTags.map((tag) => ({
 					...tag,
 					type: "weaknessTag",
+					sortField: "weaknessTags",
 					isHindering: true,
 				}));
 				add(
@@ -84,6 +91,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			if (group.theme) {
 				const icons = CONFIG.litm.themeicon_src;
 				group.theme = {
+					id: group.theme.id,
 					mightIcon: `${icons[group.theme.level] || icons.origin}-color_litm_icn.svg`,
 					motivation: group.theme.motivation?.trim(),
 					enrichedNote: await enrich(group.theme.note),
@@ -107,6 +115,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 							(item) =>
 								Boolean(item.system.isArchived) === this.backpackArchive,
 						)
+						.sort((a, b) => a.sort - b.sort)
 						.map((item) => ({
 							ref: `story-theme-${item.uuid}`,
 							id: item.id,
@@ -114,12 +123,14 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 							img: item.img,
 							level: item.system.level || "origin",
 							tags: [
-								...[item.system.themeTag, ...item.system.powerTags].map(
-									(tag) => ({ ...tag.toObject(), type: "powerTag" }),
+								{ ...item.system.themeTag.toObject(), type: "powerTag" },
+								...item.system.powerTags.map(
+									(tag) => ({ ...tag.toObject(), type: "powerTag", sortField: "powerTags" }),
 								),
 								...item.system.weaknessTags.map((tag) => ({
 									...tag.toObject(),
 									type: "weaknessTag",
+									sortField: "weaknessTags",
 								})),
 								...storyStatuses(item),
 							],
@@ -224,7 +235,23 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			root
 				.querySelectorAll(selector)
 				.forEach((el) => el.addEventListener(event, fn));
+		this.#backpackListeners?.abort();
 		if (!actor?.isOwner) return;
+		this.#backpackListeners = new AbortController();
+		bindThemeTagSorting(root, actor, this.#backpackListeners.signal);
+		if (context.section === "backpack") {
+			bindBackpackSorting(root, actor, this.#backpackListeners.signal);
+			bind("[data-drag-story]", "dragstart", event => {
+				const item = actor.items.get(event.currentTarget.dataset.dragStory);
+				if (!item) return;
+				event.dataTransfer.setData("text/plain", JSON.stringify(item.toDragData()));
+				event.dataTransfer.effectAllowed = "copyMove";
+			});
+			bind("[data-delete-story]", "click", async (event) => {
+				const id = event.currentTarget.dataset.deleteStory;
+				if (await confirmDelete("Litm.other.story-theme")) await actor.deleteEmbeddedDocuments("Item", [id]);
+			});
+		}
 		bindNoticedTagSorting(root, actor);
 		bind("[data-hud-grip]", "dblclick", () =>
 			actor.sheet.render({ force: true }),
@@ -379,6 +406,26 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		const groupTags = new Map(
 			context.groups.flatMap((group) => group.tags.map((tag) => [tag.id, tag])),
 		);
+		for (const row of root.querySelectorAll(".hud-group [data-roll]:not([data-bag-sort], [data-theme-tag-sort])")) {
+			row.draggable = true;
+			row.addEventListener("dragstart", event => {
+				const tag = groupTags.get(row.dataset.id);
+				if (!tag) return;
+				writeTagDragData(event, tag, { sourceActorUuid: actor.uuid, sourceTagId: tag.id });
+			});
+		}
+		const storiesByRef = new Map(context.backpackStories.map(story => [story.ref, story]));
+		for (const row of root.querySelectorAll("[data-hud-story] [data-roll]:not([data-theme-tag-sort])")) {
+			row.draggable = true;
+			row.addEventListener("dragstart", event => {
+				const tag = storiesByRef.get(row.dataset.ref)?.tags.find(entry => entry.id === row.dataset.id);
+				if (!tag) return;
+				writeTagDragData(event, tag, {
+					sourceActorUuid: actor.uuid,
+					type: tag.type === "status" ? "status" : "litmStoryThemeTag",
+				});
+			});
+		}
 		bind(
 			".hud-group [data-roll], [data-hud-story] [data-roll]",
 			"click",
@@ -421,7 +468,15 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 				card.style.top = `${rect.bottom + card.offsetHeight <= innerHeight ? rect.bottom : Math.max(0, rect.top - card.offsetHeight)}px`;
 			};
 			wrapper.addEventListener("pointerenter", show);
-			wrapper.addEventListener("pointerleave", () => card.hidePopover());
+			let sorting = false;
+			card.addEventListener("dragstart", () => { sorting = true; }, true);
+			card.addEventListener("dragend", () => {
+				sorting = false;
+				if (!wrapper.matches(":hover")) card.hidePopover();
+			}, true);
+			wrapper.addEventListener("pointerleave", () => {
+				if (!sorting) card.hidePopover();
+			});
 		}
 		bind("[data-effect]", "click", (e) => {
 			if (
@@ -433,6 +488,31 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			return manager[selectAction](e, target, target.dataset);
 		});
 		bind("[data-effect]", "contextmenu", (event) => manager.handleRibbonTagEvent(event));
+		const backpackTransfer = backpackEffectTransferType(actor);
+		const destinations = this.backpackArchive ? '[data-section="backpack"]' : '[data-section="backpack"], .hud-body[data-panel="backpack"] .hud-content';
+		for (const type of ["dragover", "dragleave", "drop"]) {
+			bind(destinations, type, async event => {
+				const target = event.currentTarget;
+				if (type === "dragleave") {
+					if (!target.contains(event.relatedTarget)) target.classList.remove("hud-backpack-drop");
+					return;
+				}
+				if (!event.dataTransfer.types.includes(backpackTransfer)) {
+					// A status released on the tab should stay in its current limit.
+					if (target.dataset.section === "backpack") event.stopPropagation();
+					return;
+				}
+				event.stopPropagation();
+				event.preventDefault();
+				if (type === "dragover") {
+					event.dataTransfer.dropEffect = "move";
+					target.classList.add("hud-backpack-drop");
+					return;
+				}
+				target.classList.remove("hud-backpack-drop");
+				await actor.sheet.moveEffectToBackpack(event.dataTransfer.getData(backpackTransfer));
+			});
+		}
 		for (const type of ["dragstart", "dragend", "dragover", "drop"]) {
 			bind(".hud-body", type, async (event) => {
 				if (!event.target.closest(".hud-effects")) {
@@ -454,7 +534,25 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 					if (this.rendered) await this.render();
 					return;
 				}
-				event.stopPropagation();
+				if (type !== "dragstart") event.stopPropagation();
+				if (type === "dragstart" && actor.type === "character") {
+					const row = event.target.closest("[data-effect]");
+					if (row?.dataset.tagType === "tag") {
+						const effect = actor.effects.get(row.dataset.effect);
+						const flags = effect?.flags?.["litm-rn"];
+						if (flags?.type === "tag" && !flags.ownerType && !flags.values?.some(Boolean))
+							event.dataTransfer.setData(backpackTransfer, effect.id);
+					}
+				}
+				if (type === "dragstart" && !game.user.isGM) {
+					const row = event.target.closest("[data-effect]");
+					const effect = actor.effects.get(row?.dataset.effect);
+					const flags = effect?.flags?.["litm-rn"];
+					if (["tag", "status"].includes(flags?.type)) {
+						writeTagDragData(event, { ...flags, name: effect.name }, { sourceActorUuid: actor.uuid, sourceTagId: effect.id });
+						return;
+					}
+				}
 				await manager.handleRibbonTagEvent(event);
 				if (type === "drop" && this.rendered) await this.render();
 			});

@@ -161,6 +161,8 @@ export class Enrichers {
 				el.className = "litm--status";
 				el.draggable = true;
 				el.dataset.tooltip = tooltip;
+				el.dataset.tagName = tag;
+				el.dataset.statusTier = normalizedStatus;
 				el.textContent = `${tag}${label}`;
 
 				return el;

@@ -29,6 +29,9 @@ import {
 	getOwningWindow,
 	localize as t,
 } from "../../utils.js";
+import { bindThemeTagSorting } from "../../components/theme-tag-sorting.js";
+import { actorDropData, backpackEffectTransferType, writeTagDragData } from "../../components/tag-drag-data.js";
+import { bindBackpackSorting } from "../../components/backpack-sorting.js";
 import { moveBackpackTag } from "./backpack-tags.js";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -246,7 +249,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				event.dataTransfer?.getData("text/plain") || "null",
 			);
 			this.#draggedEffectType = ["tag", "status"].includes(data?.type)
-				? data.type
+				? (data.sourceActorUuid === this.actor.uuid && data.type === "tag" && data.sourceTagId && this.actor.effects.has(data.sourceTagId) ? "own-effect" : data.type)
 				: null;
 		} catch {
 			this.#draggedEffectType = null;
@@ -978,6 +981,26 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		const form = this.element;
 		const doc = getOwningDocument(form);
 		form.app = this;
+		bindThemeTagSorting(form, this.actor, this.#renderListeners.signal);
+		bindBackpackSorting(form, this.actor, this.#renderListeners.signal);
+		if (this.actor.isOwner) {
+			for (const row of form.querySelectorAll('[data-context="tag-menu"], [data-context="story-status-menu"]')) {
+				if (row.closest("[data-bag-sort], [data-theme-tag-sort]") || row.querySelector('[contenteditable="true"]')) continue;
+				row.draggable = true;
+				row.addEventListener("dragstart", event => {
+					if (event.target.isContentEditable) return;
+					const tag = row.dataset.context === "story-status-menu"
+						? storyStatuses(this.items.get(row.dataset.storyItem)).find(status => status.id === row.dataset.id)
+						: this.#findCharacterTag(row.dataset.id)?.tag;
+					if (!tag) return;
+					writeTagDragData(event, tag, { sourceActorUuid: this.actor.uuid, sourceTagId: tag.id });
+					if (row.closest(".litm--character-story-tags") && this.#isBackpackEffect(tag)) {
+						event.dataTransfer.setData(backpackEffectTransferType(this.actor), tag.id);
+						this.#draggedEffectType = "own-effect";
+					}
+				}, { signal: this.#renderListeners.signal });
+			}
+		}
 		if (this.#tagContextMenu && this.#tagContextSourceId) {
 			this.#tagContextSourceCard = form.querySelector(
 				`.litm--story-tag[data-id="${this.#tagContextSourceId}"]`,
@@ -1379,8 +1402,18 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		if (!dragData) return;
 		let data;
 		try {
-			data = JSON.parse(dragData);
+			data = actorDropData(JSON.parse(dragData));
 		} catch {
+			return;
+		}
+
+		if (data.sourceActorUuid === this.actor.uuid) {
+			const backpack = dragEvent.target.closest(".litm--character-backpack-card:not(.litm--character-notes-card)");
+			if (backpack && data.sourceTagId && this.actor.isOwner) {
+				const resolved = this.#findCharacterTag(data.sourceTagId);
+				if (resolved?.kind === "effect" && !resolved.tag.ownerType)
+					await this.#moveEffectTagToBackpack(resolved);
+			}
 			return;
 		}
 
@@ -1395,6 +1428,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		const backpackElement = dragEvent.target.closest(
 			".litm--character-backpack-card:not(.litm--character-notes-card)",
 		);
+
+		if (backpackElement && data.type === "status") return;
 
 		if (storyElement && backpackElement && data.type === "tag") {
 			const storyId = storyElement.dataset.id;
@@ -1431,7 +1466,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		// Default behavior — add as ActiveEffect on the actor
 		const flagData = {
 			type: data.type,
-			isScratched: data.isScratched,
+			isScratched: data.isScratched ?? false,
+			isHindering: data.isHindering ?? false,
 			isPrivate: createPrivate(dragEvent),
 		};
 		if (data.type === "status") {
@@ -1473,9 +1509,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	}
 
 	#onBackpackTagDragOver(event) {
-		if (this.#draggedEffectType !== "tag") return;
+		if (!["tag", "own-effect"].includes(this.#draggedEffectType)) return;
 		event.preventDefault();
-		event.dataTransfer.dropEffect = "copy";
+		event.dataTransfer.dropEffect = this.#draggedEffectType === "own-effect" ? "move" : "copy";
 		event.currentTarget.classList.add("litm--tag-drop-target");
 	}
 
@@ -1493,11 +1529,10 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	}
 
 	// Prevent dropping more than 4 themes on the character sheet
-	async _onDropItem(event, data) {
-		const item = await CONFIG.Item.documentClass.fromDropData(data);
+	async _onDropItem(event, item) {
 		if (!["fellowship", "story"].includes(item.type)) return;
 
-		if (this.items.get(item.id)) return this._onSortItem(event, item);
+		if (item.parent?.uuid === this.actor.uuid) return this._onSortItem(event, item);
 
 		if (item.type === "fellowship") {
 			return ui.notifications.warn(
@@ -1505,7 +1540,14 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			);
 		}
 
+		return this.copyStoryTheme(item);
+	}
+
+	/** Copy a Story Theme dropped on the character or their token, including linked rotes. */
+	async copyStoryTheme(item) {
+		if (!this.actor.isOwner || item?.type !== "story" || item.parent?.uuid === this.actor.uuid) return;
 		const itemData = item.toObject();
+		itemData.system = item.system.toObject();
 		delete itemData._id;
 		if (item.type === "story" && itemData.flags?.["litm-rn"])
 			delete itemData.flags["litm-rn"].roteLinks;
@@ -2038,6 +2080,14 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 					this.#burnTagInRoll(resolved.tag),
 				);
 			}
+			if (resolved.kind === "story-title" && this.actor.isOwner) {
+				const archived = resolved.story.system.isArchived;
+				addOption(
+					t(archived ? "Litm.ui.to-backpack" : "Litm.ui.to-archive"),
+					archived ? "fa-solid fa-backpack" : "fa-solid fa-box-archive",
+					() => resolved.story.update({ "system.isArchived": !archived }),
+				);
+			}
 			if (resolved.kind === "effect" && resolved.tag.type === "tag") {
 				addOption(
 					t(
@@ -2067,7 +2117,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 					{ close: false },
 				);
 			}
-			if (resolved.kind === "effect" && resolved.tag.type === "tag") {
+			if (resolved.kind === "effect" && this.#isBackpackEffect(resolved.tag)) {
 				addOption(t("Litm.ui.to-backpack"), "fa-solid fa-backpack", () =>
 					this.#moveEffectTagToBackpack(resolved),
 				);
@@ -2086,6 +2136,13 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			if (["story-title", "story-tag"].includes(resolved.kind))
 				addOption(t("Litm.ui.open-story-theme"), "fa-solid fa-book-open", () =>
 					resolved.story?.sheet.render({ force: true }),
+				);
+			if (resolved.kind === "story-title" && this.actor.isOwner && trigger.closest(".litm--backpack-story-item"))
+				addOption(
+					t("Litm.ui.remove-story-theme"),
+					"fa-solid fa-trash",
+					() => this.#removeStoryTheme(resolved.story),
+					{ separator: true },
 				);
 			if (resolved.kind === "backpack")
 				addOption(
@@ -2295,14 +2352,19 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		if (
 			this.actor.isOwner &&
 			resolved?.kind === "effect" &&
-			resolved.tag.type === "tag"
+			!resolved.tag.ownerType
 		)
 			return this.#moveEffectTagToBackpack(resolved);
 	}
 
+	#isBackpackEffect(tag) {
+		return tag.type === "tag" && !tag.ownerType && !tag.values?.some(Boolean);
+	}
+
 	async #moveEffectTagToBackpack({ tag }) {
+		if (!this.#isBackpackEffect(tag)) return;
 		const tags = cloneCollection(this.system.backpackTags ?? []);
-		tags.push({
+		if (!tags.some(entry => entry.id === tag.id)) tags.push({
 			id: tag.id,
 			name: tag.name,
 			type: "backpack",

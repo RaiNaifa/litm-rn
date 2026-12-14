@@ -1571,6 +1571,27 @@
 		z-index: 2;
 	}
 
+	& :is(.litm--character-theme, .litm--character-backpack-card) {
+		& :is([data-bag-sort], [data-theme-tag-sort]) {
+			position: relative;
+			&[data-bag-insert]::after {
+				content: "";
+				position: absolute;
+				pointer-events: none;
+				z-index: 2;
+				inset-inline: 0;
+				height: 1px;
+				background: #d5af68;
+			}
+			&[data-bag-insert="before"]::after {
+				inset-block-start: 0;
+			}
+			&[data-bag-insert="after"]::after {
+				inset-block-end: 0;
+			}
+		}
+	}
+
 	& .litm--character-backpack-card.litm--tag-drop-target {
 		z-index: 6;
 		outline: 3px dashed var(--litm-color-primary);
