@@ -95,14 +95,14 @@ export class KeyBindings {
 					if (!fellowshipId)
 						fellowshipId = game.actors.find(
 							(entry) =>
-								entry.type === "character" && entry.system.fellowshipId,
-						)?.system.fellowshipId;
+								entry.type === "character" && entry.system.fellowship?.id,
+						)?.system.fellowship?.id;
 					actor =
 						(fellowshipId &&
 							game.actors.find(
 								(entry) =>
 									entry.type === "character" &&
-									entry.system.fellowshipId === fellowshipId,
+									entry.system.fellowship?.id === fellowshipId,
 							)) ??
 						null;
 				}

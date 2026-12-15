@@ -691,113 +691,137 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 	async #addFellowshipMember() {
 		if (!game.user.isGM) return;
 
-		const available =
-			game.actors?.filter(
-				(a) => a.type === "character" && !getActorFellowshipId(a),
-			) ?? [];
-
-		const picked = await new Promise((resolve) => {
-			const gridHtml = available.length
-				? `
-          <div class="litm--fc-member-pick-header">${t("Litm.other.heroes")}</div>
-          <div class="litm--fc-member-pick-grid">
-            ${available
-							.map(
-								(a) => `
-              <div class="litm--fc-member-pick-card" data-actor-id="${a.id}">
-                <img src="${a.img}" alt="${a.name}" data-tooltip="${a.name}">
-              </div>
-            `,
-							)
-							.join("")}
-          </div>`
-				: "";
-
-			const content = `
+		const content = `
         <div class="litm--fc-member-pick">
-          ${gridHtml}
+          <div class="litm--fc-member-pick-heroes">
+            <div class="litm--fc-member-pick-header">${t("Litm.other.heroes")}</div>
+            <div class="litm--fc-member-pick-grid"></div>
+          </div>
           <div class="litm--fc-member-pick-dropzone">
             ${t("Litm.ui.drop-actor-hint")}
           </div>
         </div>`;
 
-			const dialog = new foundry.applications.api.DialogV2({
-				window: { title: t("Litm.ui.add-member") },
-				content,
-				buttons: [
-					{
-						action: "cancel",
-						label: t("Litm.ui.cancel"),
-						callback: () => resolve(null),
-					},
-				],
-				rejectClose: false,
+		const dialog = new foundry.applications.api.DialogV2({
+			window: { title: t("Litm.ui.add-member") },
+			position: { width: Math.min(544, window.innerWidth * 0.94) },
+			content,
+			buttons: [
+				{
+					action: "cancel",
+					label: t("Litm.ui.cancel"),
+				},
+			],
+			rejectClose: false,
+		});
+
+		await dialog.render({ force: true });
+		const el = dialog.element;
+		const grid = el.querySelector(".litm--fc-member-pick-grid");
+		const heroes = el.querySelector(".litm--fc-member-pick-heroes");
+		const refresh = () => {
+			const scrollTop = grid.scrollTop;
+			const cards = game.actors
+				.filter(
+					(actor) => actor.type === "character" && !getActorFellowshipId(actor),
+				)
+				.map((actor) => {
+					const card = el.ownerDocument.createElement("div");
+					card.className = "litm--fc-member-pick-card";
+					card.dataset.actorId = actor.id;
+					const img = el.ownerDocument.createElement("img");
+					img.src = actor.img;
+					img.alt = actor.name;
+					img.dataset.tooltip = actor.name;
+					card.append(img);
+					return card;
+				});
+			heroes.hidden = !cards.length;
+			grid.replaceChildren(...cards);
+			grid.scrollTop = scrollTop;
+		};
+
+		const subscriptions = [];
+		for (const action of ["create", "update", "delete"]) {
+			const actorEvent = `${action}Actor`;
+			const itemEvent = `${action}Item`;
+			const actorHook = Hooks.on(actorEvent, (actor, changes) => {
+				if (actor.type !== "character" || actor.isToken) return;
+				if (
+					action !== "update" ||
+					changes.name !== undefined ||
+					changes.img !== undefined
+				) refresh();
 			});
+			const itemHook = Hooks.on(itemEvent, (item) => {
+				if (item.type === "fellowship" && !item.parent) refresh();
+			});
+			subscriptions.push([actorEvent, actorHook], [itemEvent, itemHook]);
+		}
+		dialog.addEventListener("close", () => {
+			for (const [event, id] of subscriptions) Hooks.off(event, id);
+		});
+		refresh();
 
-			dialog.render(true);
-
-			requestAnimationFrame(() => {
-				const el = dialog.element;
-				if (!el) return;
-
-				el.querySelectorAll("[data-actor-id]").forEach((card) => {
-					card.addEventListener("click", () => {
-						resolve(card.dataset.actorId);
-						dialog.close();
-					});
-				});
-
-				const dropZone = el.querySelector(".litm--fc-member-pick-dropzone");
-				if (!dropZone) return;
-
-				dropZone.addEventListener("dragover", (e) => {
-					e.preventDefault();
-					dropZone.classList.add("litm--fc-member-pick-dropzone--hover");
-				});
-
-				dropZone.addEventListener("dragleave", () => {
-					dropZone.classList.remove("litm--fc-member-pick-dropzone--hover");
-				});
-
-				dropZone.addEventListener("drop", async (e) => {
-					e.preventDefault();
-					dropZone.classList.remove("litm--fc-member-pick-dropzone--hover");
-
-					let actor;
-					try {
-						const raw = e.dataTransfer.getData("text/plain");
-						const data = JSON.parse(raw);
-						if (data.uuid) actor = fromUuidSync(data.uuid);
-						else if (data.id) actor = game.actors?.get(data.id);
-					} catch (_) {
-						/* ignore parse errors */
-					}
-
-					if (!actor) {
+		let pending = Promise.resolve();
+		const add = (actorId) => {
+			pending = pending
+				.then(async () => {
+					const actor = game.actors.get(actorId);
+					if (!actor || !["character", "challenge"].includes(actor.type)) {
 						ui.notifications.warn(t("Litm.ui.invalid-actor-drop"));
 						return;
 					}
-
 					if (getActorFellowshipId(actor)) {
 						ui.notifications.warn(t("Litm.ui.actor-already-in-fellowship"));
 						return;
 					}
+					await this.#insertFellowshipMember(actor);
+				})
+				.catch((error) => ui.notifications.error(error.message));
+		};
 
-					resolve(actor.id);
-					dialog.close();
-				});
-			});
+		grid.addEventListener("click", (event) => {
+			const card = event.target.closest("[data-actor-id]");
+			if (card) add(card.dataset.actorId);
 		});
 
-		if (!picked) return;
+		const dropZone = el.querySelector(".litm--fc-member-pick-dropzone");
+		if (!dropZone) return;
 
-		const actor = game.actors?.get(picked);
-		if (!actor) return;
-		if (getActorFellowshipId(actor)) {
-			ui.notifications.warn(t("Litm.ui.actor-already-in-fellowship"));
-			return;
-		}
+		dropZone.addEventListener("dragover", (e) => {
+			e.preventDefault();
+			dropZone.classList.add("litm--fc-member-pick-dropzone--hover");
+		});
 
+		dropZone.addEventListener("dragleave", () => {
+			dropZone.classList.remove("litm--fc-member-pick-dropzone--hover");
+		});
+
+		dropZone.addEventListener("drop", (e) => {
+			e.preventDefault();
+			dropZone.classList.remove("litm--fc-member-pick-dropzone--hover");
+
+			let actor;
+			try {
+				const raw = e.dataTransfer.getData("text/plain");
+				const data = JSON.parse(raw);
+				if (data.uuid) actor = fromUuidSync(data.uuid);
+				else if (data.id) actor = game.actors?.get(data.id);
+			} catch (_) {
+				/* ignore parse errors */
+			}
+
+			if (!actor) {
+				ui.notifications.warn(t("Litm.ui.invalid-actor-drop"));
+				return;
+			}
+
+			add(actor.id);
+		});
+	}
+
+	async #insertFellowshipMember(actor) {
 		const members = foundry.utils.deepClone(this.system.members ?? []);
 		members.push({ actorId: actor.id, name: actor.name });
 

@@ -305,6 +305,19 @@ function KeyedDocumentMixin(Base) {
 			return super._initializeSource(source, options);
 		}
 
+		/** Clear the roster before Foundry converts the duplicate's arrays to keyed records. */
+		clone(data = {}, context = {}) {
+			if (
+				this.documentName === "Item" &&
+				this.type === "fellowship" &&
+				!context.keepId &&
+				(context.addSource || context.save)
+			) {
+				data = { ...data, system: { ...data.system, members: [] } };
+			}
+			return super.clone(data, context);
+		}
+
 		/** Reconnect imported tag Rotes to this actor and its embedded Story Themes. */
 		async importFromJSON(json) {
 			if (this.documentName !== "Actor") return super.importFromJSON(json);
@@ -451,6 +464,21 @@ function KeyedDocumentMixin(Base) {
 							litmSkipTagRecovery: true,
 						},
 					);
+					// v14 can omit invalid embedded documents while applying a replacement.
+					// Validate full records before merging, never partial item patches.
+					if (itemsChanged) {
+						const replacement =
+							change["==items"] ??
+							(operation.recursive === false ? change.items : null);
+						if (Array.isArray(replacement)) {
+							for (const source of replacement) {
+								CONFIG.Item.documentClass.fromSource(
+									foundry.utils.deepClone(source),
+									{ parent: candidate, strict: true, litmSkipTagRecovery: true },
+								);
+							}
+						}
+					}
 					candidate.updateSource(foundry.utils.deepClone(change), {
 						...operation,
 						dryRun: false,

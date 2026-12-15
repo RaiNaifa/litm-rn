@@ -1328,22 +1328,27 @@
 	--fc-muted: var(--litm-color-text-muted);
 
 	padding: 0;
-}
+	max-height: 65vh;
+	overflow-y: auto;
 
-.litm--fc-member-pick-header {
-	font-family: var(--serif);
-	font-size: var(--font-size-18);
-	font-weight: 700;
-	color: var(--fc-ink);
-	margin-bottom: var(--litm-space-3);
-	text-align: center;
-}
+	.litm--fc-member-pick-header {
+		font-family: var(--serif);
+		font-size: var(--font-size-18);
+		font-weight: 700;
+		color: var(--fc-ink);
+		margin-bottom: var(--litm-space-3);
+		text-align: center;
+	}
 
-.litm--fc-member-pick-grid {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--litm-space-3);
-	justify-content: center;
+	.litm--fc-member-pick-grid {
+		display: flex;
+		max-height: 45vh;
+		overflow-y: auto;
+		padding: 4px;
+		flex-wrap: wrap;
+		gap: var(--litm-space-3);
+		justify-content: center;
+	}
 }
 
 .litm--fc-member-pick-card {

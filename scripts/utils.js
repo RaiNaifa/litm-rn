@@ -319,7 +319,6 @@ export function computeLimitCurrentValue(limitValue, statusTags) {
 
 /**
  * Get the fellowship members array for a given fellowship ID.
- * Falls back to filtering all actors if the fellowship item has no members field.
  * @param {string} fellowshipId
  * @returns {{ actorId: string, name: string }[]}
  */
@@ -328,18 +327,25 @@ export function getFellowshipMembers(fellowshipId) {
 
 	const item = game.items?.get(fellowshipId);
 	if (item?.type !== "fellowship") return [];
-	if (item.system.members?.length) {
-		return item.system.members;
-	}
+	return item.system.members ?? [];
+}
 
-	return (
-		game.actors
-			?.filter(
-				(a) =>
-					a.type === "character" && a.system?.fellowshipId === fellowshipId,
-			)
-			.map((a) => ({ actorId: a.id, name: a.name })) ?? []
-	);
+/**
+ * Remove matching actor references from world Fellowships.
+ * @param {(actorId: string) => boolean} shouldRemove
+ * @returns {Promise<void>}
+ */
+export async function removeFellowshipMembers(shouldRemove) {
+	const updates = [];
+	for (const item of game.items) {
+		if (item.type !== "fellowship") continue;
+		const members = item.system.members.filter(
+			(member) => !shouldRemove(member.actorId),
+		);
+		if (members.length !== item.system.members.length)
+			updates.push({ _id: item.id, "system.members": members });
+	}
+	if (updates.length) await CONFIG.Item.documentClass.updateDocuments(updates);
 }
 
 /**
@@ -364,7 +370,7 @@ export function getActorFellowshipId(actor) {
 	if (!actor) return null;
 	if (
 		actor.type === "character" &&
-		game.items?.get(actor.system?.fellowshipId)?.type === "fellowship"
+		isFellowshipMember(actor.system?.fellowshipId, actor.id)
 	) {
 		return actor.system.fellowshipId;
 	}

@@ -1,6 +1,7 @@
 import { ReferenceHandbook } from "../apps/reference-handbook.js";
 import { StoryProfileSettings } from "../apps/story-profile-settings.js";
 import { error, info } from "../logger.js";
+import { removeFellowshipMembers } from "../utils.js";
 // TODO(system 14): Remove this import with the schema-4 tag repair migration.
 import {
 	ensureFellowshipTagRecords,
@@ -29,14 +30,21 @@ export class WorldMigrations {
 
 	/** Register the migration runner for the active GM. */
 	static register() {
-		Hooks.once("ready", () => {
+		Hooks.once("ready", async () => {
 			if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
-			WorldMigrations.run().catch((cause) => {
+			try {
+				await WorldMigrations.run();
+			} catch (cause) {
 				error("World data migration failed.", cause);
 				ui.notifications.error(
 					"Legend in the Mist: world migration failed. No schema version was advanced; see the console for details.",
 				);
-			});
+				return;
+			}
+			// Preserve references to actors that failed to initialize.
+			await removeFellowshipMembers(
+				(id) => !game.actors.has(id) && !game.actors.invalidDocumentIds?.has(id),
+			).catch(console.error);
 		});
 	}
 

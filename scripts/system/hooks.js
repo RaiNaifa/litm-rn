@@ -9,7 +9,12 @@ import {
 	syncWorldStoryTagNames,
 } from "../item/rote/rote-links.js";
 import { info } from "../logger.js";
-import { dispatch, localize as t } from "../utils.js";
+import {
+	dispatch,
+	isFellowshipMember,
+	localize as t,
+	removeFellowshipMembers,
+} from "../utils.js";
 import { EMBEDDED_ONLY, THEME_SLOT_COUNT } from "./constants.js";
 import { DEFAULT_ITEM_ICONS } from "./item-icons.js";
 import { createPrivate } from "./private-creation.js";
@@ -64,6 +69,7 @@ export class LitmHooks {
 		LitmHooks.#refreshRollOnEffectUpdate();
 		LitmHooks.#normalizeThemeProgress();
 		LitmHooks.#clearDeletedFellowship();
+		LitmHooks.#clearDeletedMembers();
 		LitmHooks.#syncRoteNames();
 		LitmHooks.#openRoteFromRollMessage();
 	}
@@ -94,6 +100,18 @@ export class LitmHooks {
 					ui.notifications.warn(t("Litm.rote.roll-no-item-access"));
 				});
 			});
+		});
+	}
+
+	static #clearDeletedMembers() {
+		Hooks.on("deleteActor", (actor) => {
+			if (
+				actor.pack ||
+				actor.isToken ||
+				actor.parent ||
+				game.users.activeGM?.id !== game.user.id
+			) return;
+			removeFellowshipMembers((id) => id === actor.id).catch(console.error);
 		});
 	}
 
@@ -783,6 +801,13 @@ export class LitmHooks {
 						themes: normalized.themes,
 						themeArchive: normalized.archive,
 					};
+				}
+				if (
+					actor.system.fellowshipId &&
+					!isFellowshipMember(actor.system.fellowshipId, actor.id)
+				) {
+					sourceUpdate.system ??= {};
+					sourceUpdate.system.fellowshipId = null;
 				}
 			}
 			actor.updateSource(sourceUpdate);

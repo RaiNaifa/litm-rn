@@ -3,6 +3,7 @@ import {
 	KeyedDataModelMixin,
 } from "../../data/keyed-collections.js";
 import { error } from "../../logger.js";
+import { getActorFellowshipId } from "../../utils.js";
 
 export class CharacterData extends KeyedDataModelMixin(
 	foundry.abstract.TypeDataModel,
@@ -235,8 +236,8 @@ export class CharacterData extends KeyedDataModelMixin(
 	}
 
 	get fellowship() {
-		if (!this.fellowshipId) return null;
-		return game.items.get(this.fellowshipId) ?? null;
+		const id = getActorFellowshipId(this.parent);
+		return id ? game.items.get(id) : null;
 	}
 
 	#schemaThemes() {

@@ -137,7 +137,7 @@ export class HeroCard extends CardReader {
 	async _prepareContext(options) {
 		const ctx = await super._prepareContext(options);
 		const sys = this.actor.system;
-		const fellowshipId = sys.fellowshipId;
+		const fellowshipId = sys.fellowship?.id;
 
 		// Resolve fellowName from fellowship members (like CharacterSheet does)
 		const fellowMembers = getFellowshipActors(fellowshipId).filter(

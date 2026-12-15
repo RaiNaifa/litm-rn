@@ -140,7 +140,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const actors = game.actors.filter(
 			(actor) =>
 				actor.type === "character" &&
-				actor.system?.fellowshipId === fellowshipId,
+				actor.system?.fellowship?.id === fellowshipId,
 		);
 		if (!actors.length) {
 			ui.notifications.warn(t("Litm.camp.no-members"));
@@ -286,7 +286,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	/** Return the current playable slot for this hero, independent of the selected roll tab. */
 	static rollContext(actorId) {
 		const actor = game.actors.get(actorId);
-		const session = this.getSession(actor?.system?.fellowshipId);
+		const session = this.getSession(actor?.system?.fellowship?.id);
 		if (!session || session.state !== "active" || session.phase !== "activity")
 			return null;
 		if (!game.user.isGM && game.user.character?.id !== actorId) return null;
@@ -704,7 +704,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const senderActor = sender?.character;
 		if (!sender) return;
 		const isGM = sender.isGM;
-		if (!isGM && senderActor?.system?.fellowshipId !== fellowshipId) return;
+		if (!isGM && senderActor?.system?.fellowship?.id !== fellowshipId) return;
 
 		if (mutation.type === "claimRoll" || mutation.type === "finishRoll") {
 			const { actorId, token, phaseIndex, sessionId, power } = mutation;
@@ -722,7 +722,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				if (
 					slot.rollToken ||
 					!Number.isFinite(power) ||
-					game.actors.get(actorId)?.system?.fellowshipId !== fellowshipId
+					game.actors.get(actorId)?.system?.fellowship?.id !== fellowshipId
 				)
 					return;
 				const approved = this.#approvals.get(actorId);

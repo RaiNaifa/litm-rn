@@ -631,6 +631,14 @@ for (const { documentName, data } of fixtures) {
 	const Doc = CONFIG[documentName].documentClass;
 	const source = new Doc(structuredClone(data));
 	const originalSource = structuredClone(source._source);
+	if (data.type === "fellowship") {
+		const copy = source.clone({ name: "Copy" }, { addSource: true });
+		assert.equal(copy.system.members.length, 0, "Duplicate has no members");
+		assert.deepEqual(copy._source.system.members, {});
+		assert.deepEqual(systemData(copy), { ...systemData(source), members: [] });
+		assert.equal(source.system.members.length, 1);
+		assert.equal(source.clone({}, { keepId: true }).system.members.length, 1);
+	}
 	source.exportToJSON();
 	assert.equal(typeof exportedJSON, "string");
 	assert.deepEqual(
@@ -935,6 +943,17 @@ await assert.rejects(
 	/type/,
 );
 assert.deepEqual(linkedSource._source, sourceBeforeRejectedWrite);
+const storyId = linkedSource._source.items.find((item) => item.type === "story")._id;
+await Actor._preUpdateOperation(
+	[linkedSource],
+	{
+		updates: [
+			{ _id: linkedSource.id, items: [{ _id: storyId, name: "Renamed" }] },
+		],
+		recursive: true,
+	},
+	game.user,
+);
 const outgoingItems = structuredClone(linkedSource._source.items);
 delete Object.values(
 	outgoingItems.find((item) => item.type === "story").system.powerTags,
@@ -951,6 +970,7 @@ await assert.rejects(
 	),
 	/type/,
 );
+assert.deepEqual(linkedSource._source, sourceBeforeRejectedWrite);
 assert.equal(
 	Actor.fromSource(structuredClone(recoveredActor._source), { strict: true })
 		.system.themes[0].themeTag.type,

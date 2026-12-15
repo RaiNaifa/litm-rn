@@ -768,7 +768,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		// Hero
 		if (wants("hero")) {
 			const sys = this.system;
-			const fellowshipId = sys.fellowshipId;
+			const fellowshipId = sys.fellowship?.id;
 			const fellowMembers = getFellowshipActors(fellowshipId).filter(
 				(actor) => actor.id !== this.actor.id,
 			);
@@ -1264,7 +1264,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				} else if (
 					(fellowshipChanged || changes.name !== undefined) &&
 					this.rendered &&
-					getFellowshipActors(this.system.fellowshipId).some(
+					getFellowshipActors(this.system.fellowship?.id).some(
 						(member) => member.id === actor.id,
 					)
 				) {
@@ -1937,7 +1937,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		share.append(shareLabel);
 		const portraits = doc.createElement("div");
 		portraits.className = "litm--character-tag-menu-portraits";
-		const fellowshipId = this.system.fellowshipId;
+		const fellowshipId = this.system.fellowship?.id;
 		const fellowMembers = getFellowshipActors(fellowshipId).filter(
 			(actor) => actor.type === "character" && actor.id !== this.actor.id,
 		);
@@ -3273,7 +3273,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		this.#backsideStates.set(id, !this.#getBackside(id));
 		const part = ["hero", "backpack", "notes"].includes(id)
 			? id
-			: id === this.system.fellowshipId
+			: id === this.system.fellowship?.id
 				? "fellowship"
 				: `theme-${id}`;
 		this.refreshRegions([part]);

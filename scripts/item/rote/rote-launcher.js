@@ -293,7 +293,7 @@ export class RotesWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 	async _prepareContext(options) {
 		const actor = game.actors.get(this.actorId);
-		const fellow = actor?.system.fellowshipId;
+		const fellow = actor?.system.fellowship?.id;
 		return {
 			...(await super._prepareContext(options)),
 			actor,
@@ -303,7 +303,7 @@ export class RotesWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 					? game.actors.filter(
 							(item) =>
 								item.type === "character" &&
-								item.system.fellowshipId === fellow,
+								item.system.fellowship?.id === fellow,
 						)
 					: [],
 		};
