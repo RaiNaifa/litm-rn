@@ -3059,6 +3059,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const tagName = target.textContent?.trim() || "";
 		const changed = await RollTargetPopup.selectTarget(event, {
 			tagId: id,
+			tagType: tag.type,
 			tagName,
 			ref: this.#rollSelectionRef(ref || "story"),
 		});

@@ -36,14 +36,20 @@ export class RollTargetPopup {
 		button.replaceChildren(icon, label);
 	}
 
-	/** Choose the sign of a player tag outside the roll dialog. */
-	static async playerState(event, tag) {
-		if (["weaknessTag", "weaknessStoryTag"].includes(tag.type))
+	static #fixedState(type) {
+		if (["weaknessTag", "weaknessStoryTag"].includes(type))
 			return "negative";
 		if (
-			["powerTag", "themeTag", "themeCrispy", "powerCrispy"].includes(tag.type)
+			["powerTag", "themeTag", "themeCrispy", "powerCrispy"].includes(type)
 		)
 			return "positive";
+		return null;
+	}
+
+	/** Choose the sign of a player tag outside the roll dialog. */
+	static async playerState(event, tag) {
+		const fixedState = this.#fixedState(tag.type);
+		if (fixedState) return fixedState;
 		this.hide();
 		const doc = getOwningDocument(event);
 		const popup = doc.createElement("div");
@@ -83,10 +89,10 @@ export class RollTargetPopup {
 	/**
 	 * Show the popup near the event target.
 	 * @param {PointerEvent} event
-	 * @param {{ tagId: string, tagName: string, ref: string }} options
+	 * @param {{ tagId: string, tagName: string, ref: string, tagType?: string }} options
 	 * @returns {Promise<{ action: 'add'|'remove', actorId: string, state: string }|null>}
 	 */
-	static show(event, { tagId, tagName, ref } = {}) {
+	static show(event, { tagId, tagName, ref, tagType } = {}) {
 		this.hide();
 		const doc = getOwningDocument(event);
 
@@ -146,19 +152,21 @@ export class RollTargetPopup {
 			popup.appendChild(warning);
 		}
 
-		// State toggle with icon
-		const toggleRow = doc.createElement("div");
-		toggleRow.className = "litm--roll-target-toggle";
-		const toggleBtn = doc.createElement("button");
-		toggleBtn.type = "button";
-		toggleBtn.className = "litm--roll-target-state-btn";
-		this.#setStateButton(toggleBtn, this.#state);
-		toggleBtn.addEventListener("click", () => {
-			this.#state = this.#state === "positive" ? "negative" : "positive";
+		const fixedState = this.#fixedState(tagType);
+		if (!fixedState) {
+			const toggleRow = doc.createElement("div");
+			toggleRow.className = "litm--roll-target-toggle";
+			const toggleBtn = doc.createElement("button");
+			toggleBtn.type = "button";
+			toggleBtn.className = "litm--roll-target-state-btn";
 			this.#setStateButton(toggleBtn, this.#state);
-		});
-		toggleRow.appendChild(toggleBtn);
-		popup.appendChild(toggleRow);
+			toggleBtn.addEventListener("click", () => {
+				this.#state = this.#state === "positive" ? "negative" : "positive";
+				this.#setStateButton(toggleBtn, this.#state);
+			});
+			toggleRow.appendChild(toggleBtn);
+			popup.appendChild(toggleRow);
+		}
 
 		// Label
 		const label = doc.createElement("div");
@@ -214,7 +222,7 @@ export class RollTargetPopup {
 					selectedRef,
 					actorId: actor.id,
 					group,
-					state: this.#state,
+					state: fixedState ?? this.#state,
 				});
 				this.hide();
 			});
