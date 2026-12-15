@@ -1854,7 +1854,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		if (backpackTag)
 			return { tag: { ...backpackTag, type: "backpack" }, kind: "backpack" };
 
-		const relationship = (this.system.relationships ?? []).find(
+		const relationship = this.system.fellowRelationships.find(
 			(tag) => tag.id === id,
 		);
 		if (relationship)

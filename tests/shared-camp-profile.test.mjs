@@ -53,7 +53,10 @@ const gm = { id: "gm", isGM: true };
 const player = {
 	id: "player",
 	isGM: false,
-	character: { id: "hero-a", system: { fellowshipId: "group-a" } },
+	character: {
+		id: "hero-a",
+		system: { fellowshipId: "group-a", fellowship: { id: "group-a" } },
+	},
 };
 const users = [gm, player];
 users.get = (id) => users.find((user) => user.id === id);
@@ -266,6 +269,7 @@ function setupRest(choices) {
 	const tag = (id) => ({ id, name: id, isScratched: true });
 	const actor = document({
 		fellowshipId: "group-a",
+		fellowship: { id: "group-a" },
 		backpackTags: [tag("keep"), tag("restore"), tag("remove")],
 		backpackArchive: [],
 		themes: [

@@ -1324,6 +1324,22 @@
 
 /* -------------------- Member picker dialog -------------------- */
 
+.litm--membership-conflicts {
+	max-height: 55vh;
+	overflow-y: auto;
+
+	.form-group {
+		label {
+			overflow-wrap: anywhere;
+		}
+
+		select {
+			min-width: 0;
+			width: 100%;
+		}
+	}
+}
+
 .litm--fc-member-pick {
 	--fc-muted: var(--litm-color-text-muted);
 

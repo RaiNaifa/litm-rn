@@ -2,6 +2,7 @@ import { ReferenceHandbook } from "../apps/reference-handbook.js";
 import { StoryProfileSettings } from "../apps/story-profile-settings.js";
 import { error, info } from "../logger.js";
 import { removeFellowshipMembers } from "../utils.js";
+import { resolveFellowshipConflicts } from "./fellowship-membership.js";
 // TODO(system 14): Remove this import with the schema-4 tag repair migration.
 import {
 	ensureFellowshipTagRecords,
@@ -42,9 +43,15 @@ export class WorldMigrations {
 				return;
 			}
 			// Preserve references to actors that failed to initialize.
-			await removeFellowshipMembers(
-				(id) => !game.actors.has(id) && !game.actors.invalidDocumentIds?.has(id),
-			).catch(console.error);
+			try {
+				await removeFellowshipMembers(
+					(id) => !game.actors.has(id) && !game.actors.invalidDocumentIds?.has(id),
+				);
+				await resolveFellowshipConflicts();
+			} catch (cause) {
+				error("Fellowship membership cleanup failed.", cause);
+				ui.notifications.error(game.i18n.localize("Litm.ui.membership-error"));
+			}
 		});
 	}
 

@@ -778,6 +778,10 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 
 	#registerUpdateHooks() {
+		this._membershipHookId ??= Hooks.on("updateItem", (item, changes) => {
+			if (item.type === "fellowship" && changes.system?.members)
+				requestBackgroundRender(this);
+		});
 		if (this._storyTagsHookId == null) {
 			this._storyTagsHookId = Hooks.on("litmStoryTagsUpdated", () => {
 				requestBackgroundRender(this);
@@ -812,6 +816,10 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (this._roteHookId !== undefined) {
 			Hooks.off("litmRoteRollUpdated", this._roteHookId);
 			this._roteHookId = undefined;
+		}
+		if (this._membershipHookId != null) {
+			Hooks.off("updateItem", this._membershipHookId);
+			this._membershipHookId = null;
 		}
 		LitmRollDialog.#instances.delete(this);
 		return super.close(options);
@@ -1617,7 +1625,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			heroGroups.push({ type: "backpack", tags, hasItems: tags.length > 0 });
 		}
 
-		const relationships = (actor.system.relationships ?? []).map((tag) => {
+		const relationships = (actor.system.fellowRelationships ?? []).map((tag) => {
 			const source =
 				tag instanceof foundry.abstract.DataModel ? tag.toObject() : { ...tag };
 			const enriched = this.#enrichTag({ ...source, type: "hero" }, actor.uuid);
@@ -1934,7 +1942,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 							return e;
 						}),
 				]);
-				const relationship = (actor.system.relationships ?? []).find(
+				const relationship = (actor.system.fellowRelationships ?? []).find(
 					(r) => r.fellowActorId === member.id,
 				);
 				let relationshipTag = null;
@@ -3051,7 +3059,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		for (const t of actor.system.backpackTags ?? []) {
 			if (t.id === id) return t;
 		}
-		for (const relationship of actor.system.relationships ?? []) {
+		for (const relationship of actor.system.fellowRelationships ?? []) {
 			if (relationship.id !== id) continue;
 			const source =
 				relationship instanceof foundry.abstract.DataModel

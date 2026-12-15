@@ -332,7 +332,7 @@ export function getFellowshipMembers(fellowshipId) {
 
 /**
  * Remove matching actor references from world Fellowships.
- * @param {(actorId: string) => boolean} shouldRemove
+ * @param {(actorId: string, fellowshipId: string) => boolean} shouldRemove
  * @returns {Promise<void>}
  */
 export async function removeFellowshipMembers(shouldRemove) {
@@ -340,7 +340,7 @@ export async function removeFellowshipMembers(shouldRemove) {
 	for (const item of game.items) {
 		if (item.type !== "fellowship") continue;
 		const members = item.system.members.filter(
-			(member) => !shouldRemove(member.actorId),
+			(member) => !shouldRemove(member.actorId, item.id),
 		);
 		if (members.length !== item.system.members.length)
 			updates.push({ _id: item.id, "system.members": members });

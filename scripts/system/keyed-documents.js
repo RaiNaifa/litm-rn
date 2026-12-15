@@ -305,17 +305,43 @@ function KeyedDocumentMixin(Base) {
 			return super._initializeSource(source, options);
 		}
 
-		/** Clear the roster before Foundry converts the duplicate's arrays to keyed records. */
+		/** Keep temporary clones intact and detach new world documents from live sessions. */
 		clone(data = {}, context = {}) {
-			if (
-				this.documentName === "Item" &&
-				this.type === "fellowship" &&
-				!context.keepId &&
-				(context.addSource || context.save)
-			) {
-				data = { ...data, system: { ...data.system, members: [] } };
+			if (context.keepId || !(context.addSource || context.save))
+				return super.clone(data, context);
+			const actor = this.documentName === "Actor";
+			if (!actor && this.type !== "fellowship") return super.clone(data, context);
+
+			const flags = { ...data.flags?.["litm-rn"] };
+			if (this.flags?.["litm-rn"]?.groupRollRequest)
+				flags["-=groupRollRequest"] = null;
+			const system = { ...data.system };
+			if (actor && this.type === "character") {
+				system.relationships = [];
+				system.fellowshipId = null;
+				if (this.flags?.["litm-rn"]?.pendingThemeEffectCleanup)
+					flags["-=pendingThemeEffectCleanup"] = null;
+			} else if (!actor) {
+				system.members = [];
+				const source = this.system.toObject();
+				const ids = new Map();
+				const copyTag = (tag) => {
+					const id = foundry.utils.randomID();
+					ids.set(tag.id, id);
+					return { ...tag, id };
+				};
+				system.themeTag = copyTag(source.themeTag);
+				for (const field of ["powerTags", "weaknessTags", "draftTags"])
+					system[field] = Array.from(source[field], copyTag);
+				system.themebookAnswers = source.themebookAnswers.map((answer) => ({
+					...answer,
+					tagId: ids.get(answer.tagId) ?? answer.tagId,
+				}));
 			}
-			return super.clone(data, context);
+			return super.clone(
+				{ ...data, system, flags: { ...data.flags, "litm-rn": flags } },
+				context,
+			);
 		}
 
 		/** Reconnect imported tag Rotes to this actor and its embedded Story Themes. */

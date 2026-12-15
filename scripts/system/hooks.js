@@ -112,6 +112,17 @@ export class LitmHooks {
 				game.users.activeGM?.id !== game.user.id
 			) return;
 			removeFellowshipMembers((id) => id === actor.id).catch(console.error);
+			const updates = [];
+			for (const hero of game.actors) {
+				if (hero.type !== "character") continue;
+				const relationships = hero.system.relationships.filter(
+					(tag) => tag.fellowActorId !== actor.id,
+				);
+				if (relationships.length !== hero.system.relationships.length)
+					updates.push({ _id: hero.id, "system.relationships": relationships });
+			}
+			if (updates.length)
+				CONFIG.Actor.documentClass.updateDocuments(updates).catch(console.error);
 		});
 	}
 
@@ -124,6 +135,8 @@ export class LitmHooks {
 				game.users.activeGM?.id !== game.user.id
 			)
 				return;
+			if (game.settings.get("litm-rn", "selectedFellowship") === item.id)
+				game.settings.set("litm-rn", "selectedFellowship", "").catch(console.error);
 			const updates = game.actors
 				.filter(
 					(actor) =>

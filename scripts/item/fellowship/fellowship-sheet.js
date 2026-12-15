@@ -17,6 +17,8 @@ const TextEditor = foundry.applications.ux.TextEditor.implementation;
 export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 	KeyedSheetMixin(ItemSheetV2),
 ) {
+	static #memberPickers = new Map();
+	#memberUpdateHook;
 	#customThemebookEditing = false;
 
 	#handleCloseThemebooks = (event) => {
@@ -53,6 +55,10 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 	/** Remove document-level picker listeners when the sheet closes. */
 	async close(options) {
 		document.removeEventListener("click", this.#handleCloseThemebooks);
+		if (this.#memberUpdateHook != null) {
+			Hooks.off("updateActor", this.#memberUpdateHook);
+			this.#memberUpdateHook = null;
+		}
 		return super.close(options);
 	}
 
@@ -239,6 +245,17 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 
 	_onRender(context, options) {
 		super._onRender(context, options);
+		this.#memberUpdateHook ??= Hooks.on("updateActor", (actor, changes) => {
+			if (actor.pack || actor.isToken || !this.system.hasMember(actor.id)) return;
+			if (changes.name === undefined && changes.img === undefined) return;
+			for (const button of this.element.querySelectorAll(".litm--fc-member-item")) {
+				if (button.dataset.id !== actor.id) continue;
+				button.dataset.tooltip = actor.name;
+				const image = button.querySelector("img");
+				image.alt = actor.name;
+				image.src = actor.img;
+			}
+		});
 		const form = this.element;
 
 		form
@@ -691,6 +708,15 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 	async #addFellowshipMember() {
 		if (!game.user.isGM) return;
 
+		const pickers = FellowshipThemeSheet.#memberPickers;
+		const key = this.item.uuid;
+		const existing = pickers.get(key);
+		if (existing) {
+			if (existing.minimized) await existing.maximize();
+			if (existing.rendered) existing.bringToFront();
+			return;
+		}
+
 		const content = `
         <div class="litm--fc-member-pick">
           <div class="litm--fc-member-pick-heroes">
@@ -715,7 +741,20 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 			rejectClose: false,
 		});
 
-		await dialog.render({ force: true });
+		pickers.set(key, dialog);
+		const subscriptions = [];
+		const cleanup = () => {
+			if (pickers.get(key) === dialog) pickers.delete(key);
+			for (const [event, id] of subscriptions.splice(0)) Hooks.off(event, id);
+		};
+		dialog.addEventListener("close", cleanup);
+		try {
+			await dialog.render({ force: true });
+		} catch (error) {
+			cleanup();
+			throw error;
+		}
+		if (pickers.get(key) !== dialog) return;
 		const el = dialog.element;
 		const grid = el.querySelector(".litm--fc-member-pick-grid");
 		const heroes = el.querySelector(".litm--fc-member-pick-heroes");
@@ -732,7 +771,7 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 					const img = el.ownerDocument.createElement("img");
 					img.src = actor.img;
 					img.alt = actor.name;
-					img.dataset.tooltip = actor.name;
+					card.dataset.tooltip = actor.name;
 					card.append(img);
 					return card;
 				});
@@ -741,7 +780,6 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 			grid.scrollTop = scrollTop;
 		};
 
-		const subscriptions = [];
 		for (const action of ["create", "update", "delete"]) {
 			const actorEvent = `${action}Actor`;
 			const itemEvent = `${action}Item`;
@@ -754,19 +792,22 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 				) refresh();
 			});
 			const itemHook = Hooks.on(itemEvent, (item) => {
-				if (item.type === "fellowship" && !item.parent) refresh();
+				if (item.type !== "fellowship" || item.parent) return;
+				if (action === "delete" && item.uuid === key) {
+					void dialog.close();
+					return;
+				}
+				refresh();
 			});
 			subscriptions.push([actorEvent, actorHook], [itemEvent, itemHook]);
 		}
-		dialog.addEventListener("close", () => {
-			for (const [event, id] of subscriptions) Hooks.off(event, id);
-		});
 		refresh();
 
 		let pending = Promise.resolve();
 		const add = (actorId) => {
 			pending = pending
 				.then(async () => {
+					if (!game.items.has(this.item.id)) return;
 					const actor = game.actors.get(actorId);
 					if (!actor || !["character", "challenge"].includes(actor.type)) {
 						ui.notifications.warn(t("Litm.ui.invalid-actor-drop"));
@@ -844,8 +885,8 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 		await this.item.update({ "system.members": members });
 
 		const actor = game.actors?.get(actorId);
-		if (actor?.type === "character") {
-			await actor.update({ "system.fellowshipId": null });
+		if (actor?.type === "character" && actor.system.fellowshipId === this.item.id) {
+			await actor.update({ "system.fellowshipId": getActorFellowshipId(actor) });
 		}
 		this.render();
 	}

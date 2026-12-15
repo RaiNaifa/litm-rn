@@ -63,7 +63,7 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (section === "backpack" && !this.backpackArchive)
 			add("", system.backpackTags);
 		if (section === "hero") {
-			for (const tag of system.relationships)
+			for (const tag of system.fellowRelationships)
 				add(game.actors.get(tag.fellowActorId)?.name, [tag]);
 			if (system.quintessences.length) add("", [], system.quintessences);
 		}
@@ -817,7 +817,10 @@ for (const hook of [
 				app.close();
 				continue;
 			}
-			if ([doc?.uuid, doc?.parent?.uuid, doc].includes(app.actor.uuid))
+			if (
+				(doc?.type === "fellowship" && app.section === "hero") ||
+				[doc?.uuid, doc?.parent?.uuid, doc].includes(app.actor.uuid)
+			)
 				refreshHud(app);
 		}
 	});

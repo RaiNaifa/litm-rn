@@ -238,6 +238,21 @@ export class HeroCard extends CardReader {
 			if (bioVal !== undefined) updates["system.bio"] = bioVal;
 		}
 
+		const edited = arrayUpdates["system.relationships"];
+		if (edited) {
+			// The form only lists current fellows. Preserve relationships outside that view.
+			const stored = cloneCollection(this.actor.system.relationships);
+			const members = new Set(
+				getFellowshipActors(this.actor.system.fellowship?.id).map((a) => a.id),
+			);
+			for (const row of edited) {
+				if (!members.has(row.fellowActorId)) continue;
+				const existing = stored.find((r) => r.fellowActorId === row.fellowActorId);
+				if (existing) Object.assign(existing, row, { id: existing.id });
+				else stored.push(row);
+			}
+			arrayUpdates["system.relationships"] = stored;
+		}
 		const all = { ...updates, ...arrayUpdates };
 		if (!Object.keys(all).length) return;
 		await this.actor.update(all, { validate: false });

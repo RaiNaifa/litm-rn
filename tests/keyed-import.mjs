@@ -629,13 +629,57 @@ function assertImported(actual, expected) {
 }
 for (const { documentName, data } of fixtures) {
 	const Doc = CONFIG[documentName].documentClass;
-	const source = new Doc(structuredClone(data));
+	const input = structuredClone(data);
+	if (data.type === "fellowship")
+		input.system.themebookAnswers[0].tagId = input.system.powerTags[0].id;
+	const source = new Doc(input);
+	if (["character", "fellowship"].includes(data.type)) {
+		source.updateSource({ "flags.litm-rn.groupRollRequest": { id: "pending" } });
+	}
 	const originalSource = structuredClone(source._source);
+	if (data.type === "character") {
+		const copy = source.clone({ name: "Copy" }, { addSource: true });
+		assert.equal(copy.system.relationships.length, 0);
+		assert.equal(copy.system.fellowshipId, null);
+		assert.equal(copy.flags["litm-rn"].groupRollRequest, undefined);
+		assert.ok(source.system.relationships.length);
+		const other = source.system.relationships[0].fellowActorId;
+		const fellowship = {
+			id: id(),
+			type: "fellowship",
+			system: { members: [{ actorId: source.id }, { actorId: other }] },
+		};
+		const previous = game.actors.get(other);
+		game.actors.set(other, { id: other });
+		game.items.set(fellowship.id, fellowship);
+		game.items.find = (predicate) => Array.from(game.items.values()).find(predicate);
+		assert.equal(source.system.fellowRelationships.length, 1);
+		fellowship.system.members.pop();
+		assert.equal(source.system.fellowRelationships.length, 0);
+		assert.equal(source.system.relationships.length, 1);
+		fellowship.system.members.push({ actorId: other });
+		assert.equal(source.system.availableRelationships.length, 1);
+		game.actors.delete(other);
+		assert.equal(source.system.fellowRelationships.length, 0);
+		if (previous) game.actors.set(other, previous);
+		game.items.delete(fellowship.id);
+		delete game.items.find;
+	}
 	if (data.type === "fellowship") {
 		const copy = source.clone({ name: "Copy" }, { addSource: true });
 		assert.equal(copy.system.members.length, 0, "Duplicate has no members");
 		assert.deepEqual(copy._source.system.members, {});
-		assert.deepEqual(systemData(copy), { ...systemData(source), members: [] });
+		assert.equal(copy.flags["litm-rn"].groupRollRequest, undefined);
+		const expected = systemData(source);
+		expected.members = [];
+		assert.notEqual(copy.system.themeTag.id, expected.themeTag.id);
+		expected.themeTag.id = copy.system.themeTag.id;
+		for (const field of ["powerTags", "weaknessTags", "draftTags"]) {
+			assert.notEqual(copy.system[field][0].id, expected[field][0].id);
+			expected[field][0].id = copy.system[field][0].id;
+		}
+		expected.themebookAnswers[0].tagId = copy.system.powerTags[0].id;
+		assert.deepEqual(systemData(copy), expected);
 		assert.equal(source.system.members.length, 1);
 		assert.equal(source.clone({}, { keepId: true }).system.members.length, 1);
 	}

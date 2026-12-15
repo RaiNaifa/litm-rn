@@ -69,7 +69,8 @@ export function recoverDocumentTagRecords(source, documentName, options = {}) {
 		const link = item.flags?.["litm-rn"]?.roteLink;
 		if (
 			item.type === "rote" &&
-			link?.ownerUuid === ownerUuid &&
+			link?.tagId &&
+			link.ownerUuid === ownerUuid &&
 			named(item.name) &&
 			!savedNames.has(link.tagId)
 		)

@@ -349,8 +349,19 @@ export class CharacterData extends KeyedDataModelMixin(
 		return [...effectTags, ...fellowshipTags];
 	}
 
+	/** Relationships to other current members, including scratched tags. */
+	get fellowRelationships() {
+		const members = this.fellowship?.system.members;
+		if (!members?.length) return [];
+		const ids = new Set(members.map((member) => member.actorId));
+		ids.delete(this.parent.id);
+		return this.relationships.filter(
+			(tag) => ids.has(tag.fellowActorId) && game.actors.has(tag.fellowActorId),
+		);
+	}
+
 	get availableRelationships() {
-		return (this.relationships ?? []).filter((tag) => !tag.isScratched);
+		return this.fellowRelationships.filter((tag) => !tag.isScratched);
 	}
 
 	get storyTags() {
