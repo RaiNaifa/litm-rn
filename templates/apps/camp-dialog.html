@@ -1,7 +1,21 @@
+{{#*inline "campReview"}}
+{{#if (and pending tabIsCurrent)}}
+<div class="litm--camp-decision">
+	{{#if isGM}}
+	<button type="button" class="primary" data-camp-action="accept-choice" data-phase="{{session.phase}}" data-index="{{activityIndex}}" data-request-id="{{review.pending}}"><span><i class="fas fa-check"></i> {{localize "Litm.camp.accept"}}</span></button>
+	<button type="button" class="litm--camp-unlock-choice" data-camp-action="return-choice" data-phase="{{session.phase}}" data-index="{{activityIndex}}" data-request-id="{{review.pending}}"><i class="fas fa-rotate-left"></i> {{localize "Litm.camp.unlock-choice"}}</button>
+	{{else}}
+	<span role="status"><i class="fas fa-hourglass-half"></i> {{localize "Litm.camp.waiting"}}</span>
+	{{/if}}
+</div>
+{{/if}}
+{{/inline}}
+
 {{#*inline "campTag"}}
 <div class="litm--camp-tag-item litm--camp-tag-{{tag.type}}{{#if tag.isPrivate}} private{{/if}}{{#if tag.isPermanent}} permanent{{/if}}{{#if scratched}} scratched{{/if}}" {{#if context}}data-camp-tag-context="{{tag.id}}" data-tooltip="{{localize 'Litm.camp.tag-menu-tooltip'}}"{{/if}}>
 	<div class="litm--camp-tag-visual">
 		<div class="litm--camp-tag-inner">
+			{{#if tag.isPowerTag}}<i class="litm--camp-power-icon" aria-hidden="true"></i>{{/if}}
 			<span class="litm--camp-tag-name" {{#if context}}data-camp-tag-name="{{tag.id}}"{{/if}}>{{tag.name}}</span>
 			{{#if tag.isPermanent}}<i class="fas fa-infinity" data-tooltip="{{localize 'Litm.tags.isPermanent'}}"></i>{{/if}}
 			{{#if tag.isPrivate}}<i class="fas fa-mask"></i>{{/if}}
@@ -109,7 +123,7 @@
 	{{#if (or isActivity1 isActivity2 isActivity3)}}
 	<section class="litm--camp-activities">
 		<div class="litm--camp-hero-switcher litm--camp-activity-summary">
-			{{#each heroes}}<button type="button" class="{{#if selected}}active{{/if}}" data-actor-id="{{id}}"><img src="{{img}}" alt=""><span>{{name}}</span><small class="litm--camp-activity-state">{{activityLabel}}{{#if submitted}} ✓{{/if}}</small><small class="litm--camp-third-request">{{#if thirdRequested}}<i class="fas fa-envelope"></i> {{localize "Litm.camp.third-requested"}}{{else}}&nbsp;{{/if}}</small></button>{{/each}}
+			{{#each heroes}}<button type="button" class="{{#if selected}}active{{/if}}" data-actor-id="{{id}}"><img src="{{img}}" alt=""><span>{{name}}</span><small class="litm--camp-activity-state{{#if (and @root.isGM pending)}} awaiting{{/if}}">{{activityLabel}}{{#if submitted}} ✓{{else}}{{#if pending}} <i class="fas fa-hourglass-half" data-tooltip="Litm.camp.waiting"></i>{{/if}}{{/if}}</small><small class="litm--camp-third-request">{{#if thirdRequested}}<i class="fas fa-envelope"></i> {{localize "Litm.camp.third-requested"}}{{else}}&nbsp;{{/if}}</small></button>{{/each}}
 		</div>
 		{{#if (and isActivity3 (not isSkippedThirdRevisit))}}
 		<p class="litm--camp-third-warning"><i class="fas fa-triangle-exclamation"></i> {{localize "Litm.camp.third-consequence-warning"}}</p>
@@ -118,16 +132,18 @@
 		{{#if isSkippedThirdRevisit}}
 		<div class="litm--camp-panel litm--camp-skipped-third"><h4>{{localize "Litm.camp.third-skipped"}}</h4><button type="button" class="primary" data-camp-action="start-third-late">{{localize "Litm.camp.start-third-late"}}</button><p class="litm--camp-third-warning"><i class="fas fa-triangle-exclamation"></i> {{localize "Litm.camp.start-third-late-warning"}}</p></div>
 		{{else}}
-		<fieldset class="litm--camp-panel litm--camp-activity-card{{#if activity.submitted}} confirmed{{/if}}" {{#unless canEditSelected}}disabled{{/unless}}>
-			<div class="litm--camp-activity-types{{#if isActivity3}} is-third{{/if}}">
+		<div class="litm--camp-panel litm--camp-activity-card{{#if activity.submitted}} confirmed{{/if}}">
+			<fieldset {{#unless canEditSelected}}disabled{{/unless}} class="litm--camp-inputs"><div class="litm--camp-activity-types{{#if isActivity3}} is-third{{/if}}">
 				<button type="button" class="{{#if (eq activity.type 'rest')}}active{{/if}}" data-camp-action="choose-activity" data-type="rest" data-index="{{activityIndex}}" {{#unless canChooseRest}}disabled{{/unless}}><i class="fas fa-bed"></i><span class="litm--camp-option-label">{{localize "Litm.camp.rest"}}</span></button>
 				<button type="button" class="{{#if (eq activity.type 'reflect')}}active{{/if}}" data-camp-action="choose-activity" data-type="reflect" data-index="{{activityIndex}}" {{#unless canChooseReflect}}disabled{{/unless}}><i class="fas fa-brain"></i><span class="litm--camp-option-label">{{localize "Litm.camp.reflect"}}</span></button>
 				<button type="button" class="{{#if (eq activity.type 'camp-action')}}active{{/if}}" data-camp-action="choose-activity" data-type="camp-action" data-index="{{activityIndex}}"><i class="fas fa-hammer"></i><span class="litm--camp-option-label">{{localize "Litm.camp.camp-action"}}</span></button>
 				{{#if isActivity3}}<button type="button" class="{{#if (eq activity.type 'skip-activity')}}active{{/if}}" data-camp-action="choose-activity" data-type="skip-activity" data-index="{{activityIndex}}"><i class="fas fa-forward"></i><span class="litm--camp-option-label">{{localize "Litm.camp.skip-activity"}}</span></button>{{/if}}
-			</div>
+			</div></fieldset>
 
 			{{#if (eq activity.type "rest")}}
 			<div class="litm--camp-activity-detail">
+				{{> campReview}}
+				<fieldset class="litm--camp-inputs" {{#unless canEditSelected}}disabled{{/unless}}>
 				<p class="litm--camp-hint">{{localize "Litm.camp.rest-hint"}}</p>
 				{{#each resources.statuses}}
 				<div class="litm--camp-resource litm--camp-status-resource">
@@ -160,39 +176,48 @@
 					{{/each}}
 				</div>
 				{{/if}}
+				</fieldset>
 			</div>
 			{{/if}}
 
 			{{#if (eq activity.type "reflect")}}
 			<div class="litm--camp-activity-detail">
+				{{> campReview}}
+				<fieldset class="litm--camp-inputs" {{#unless canEditSelected}}disabled{{/unless}}>
 				<p class="litm--camp-hint">{{#if (eq session.duration "camp")}}{{localize "Litm.camp.gain-improve"}}{{else}}{{localize "Litm.camp.gain-improvement"}}{{/if}}</p>
 				<div class="litm--camp-theme-list">{{#each themes}}<label><input type="radio" name="reflect-theme" value="{{id}}" data-set-path="heroes.{{@root.selectedActor.id}}.activities.{{@root.activityIndex}}.themeId" {{checked selected}}><span>{{name}}</span></label>{{/each}}</div>
+				</fieldset>
 			</div>
 			{{/if}}
 
 			{{#if (eq activity.type "camp-action")}}
-			<div class="litm--camp-activity-detail litm--camp-roll-launch"><p class="litm--camp-hint">{{localize "Litm.camp.camp-action-hint"}}</p><button type="button" data-camp-action="open-camp-roll" data-index="{{activityIndex}}"><i class="fas fa-dice" aria-hidden="true"></i> {{localize "Litm.camp.open-roll"}}</button></div>
-			{{#if activity.result}}<p class="litm--camp-benefit"><i class="fas fa-check"></i> {{localize "Litm.camp.result"}}: {{localize "Litm.ui.total-power"}} {{activity.result.power}}{{#if activity.result.effects}} → {{activity.result.effects}} {{localize "Litm.camp.effects"}}{{/if}}</p>{{/if}}
+			<div class="litm--camp-activity-detail litm--camp-roll-launch"><p class="litm--camp-hint">{{localize "Litm.camp.camp-action-hint"}}</p><button type="button" data-camp-action="open-camp-roll" {{#unless canEditSelected}}disabled{{/unless}} data-index="{{activityIndex}}"><i class="fas fa-dice" aria-hidden="true"></i> {{localize "Litm.camp.open-roll"}}</button></div>
+			{{#if activity.result}}<p class="litm--camp-benefit"><i class="fas fa-check"></i> {{localize "Litm.camp.result"}}: {{campPowerSummary}}</p>{{/if}}
 			{{/if}}
-		</fieldset>
+			{{#if (eq activity.type "skip-activity")}}<div class="litm--camp-activity-detail">{{> campReview}}</div>{{/if}}
+		</div>
 		{{/if}}
-		{{#if isGM}}{{#if selectedChoiceLocked}}{{#if tabIsCurrent}}<button type="button" class="litm--camp-unlock-choice" data-camp-action="unlock-choice" data-phase="activity" data-index="{{activityIndex}}"><i class="fas fa-lock-open"></i> {{localize "Litm.camp.unlock-choice"}}</button>{{/if}}{{/if}}{{/if}}
 		{{/if}}
 	</section>
 	{{/if}}
 
 	{{#if isQuality}}
 	<section class="litm--camp-quality">
-		<div class="litm--camp-hero-switcher litm--camp-activity-summary litm--camp-quality-summary">{{#each heroes}}<button type="button" class="{{#if selected}}active{{/if}}" data-actor-id="{{id}}"><img src="{{img}}" alt=""><span>{{name}}</span><small class="litm--camp-activity-state">{{qualityLabel}}{{#if qualitySubmitted}} ✓{{/if}}</small><small class="litm--camp-third-request">&nbsp;</small></button>{{/each}}</div>
-		<fieldset class="litm--camp-panel{{#if selectedChoiceLocked}} confirmed{{/if}}" {{#unless canEditSelected}}disabled{{/unless}}>
+		<div class="litm--camp-hero-switcher litm--camp-activity-summary litm--camp-quality-summary">{{#each heroes}}<button type="button" class="{{#if selected}}active{{/if}}" data-actor-id="{{id}}"><img src="{{img}}" alt=""><span>{{name}}</span><small class="litm--camp-activity-state{{#if (and @root.isGM qualityPending)}} awaiting{{/if}}">{{qualityLabel}}{{#if qualitySubmitted}} ✓{{else}}{{#if qualityPending}} <i class="fas fa-hourglass-half" data-tooltip="Litm.camp.waiting"></i>{{/if}}{{/if}}</small><small class="litm--camp-third-request">&nbsp;</small></button>{{/each}}</div>
+		<div class="litm--camp-panel{{#if selectedHero.quality.submitted}} confirmed{{/if}}">
+			<div class="litm--camp-activity-detail">
+				{{> campReview}}
+				{{#if selectedHero.quality.conflict}}<p class="litm--camp-hint">{{localize "Litm.camp.conflict"}}</p>{{/if}}
+				<fieldset class="litm--camp-inputs" {{#unless canEditSelected}}disabled{{/unless}}>
 			<div class="litm--camp-quality-options">
 				<label><input type="radio" name="quality-type" value="tag" data-set-path="heroes.{{selectedActor.id}}.quality.type" {{checked (eq selectedHero.quality.type "tag")}}><span>{{localize "Litm.camp.recover-fellowship-tag"}}</span></label>
 				<label><input type="radio" name="quality-type" value="relationship" data-set-path="heroes.{{selectedActor.id}}.quality.type" {{checked (eq selectedHero.quality.type "relationship")}}><span>{{localize "Litm.camp.tend-relationship"}}</span></label>
 			</div>
-			{{#if (eq selectedHero.quality.type "tag")}}<div class="litm--camp-theme-list">{{#each fellowshipTags}}<label><input type="radio" name="quality-tag" value="{{id}}" data-set-path="heroes.{{@root.selectedActor.id}}.quality.tagId" {{checked selected}}><span class="scratched">{{name}}</span></label>{{else}}<p class="litm--camp-empty">{{localize "Litm.camp.no-fellowship-tags"}}</p>{{/each}}</div>{{/if}}
+			{{#if (eq selectedHero.quality.type "tag")}}<div class="litm--camp-theme-list">{{#each fellowshipTags}}<label><input type="radio" name="quality-tag" value="{{id}}" data-set-path="heroes.{{@root.selectedActor.id}}.quality.tagId" {{checked selected}}><span class="{{#if scratched}}scratched{{/if}}">{{name}}</span></label>{{else}}<p class="litm--camp-empty">{{localize "Litm.camp.no-fellowship-tags"}}</p>{{/each}}</div>{{/if}}
 			{{#if (eq selectedHero.quality.type "relationship")}}<div class="litm--camp-relationships">{{#each relationships}}<label><input type="radio" name="quality-relationship" value="{{fellowActorId}}" data-camp-action="choose-relationship" data-fellow-actor-id="{{fellowActorId}}" {{checked selected}}><span><b>{{fellowName}}:</b>&nbsp;<span class="litm--camp-relationship-name{{#if scratched}} scratched{{/if}}">{{name}}</span></span>{{#if selected}}<input type="text" value="{{@root.selectedHero.quality.relationshipName}}" data-set-path="heroes.{{@root.selectedActor.id}}.quality.relationshipName" placeholder="{{localize 'Litm.camp.relationship-name'}}">{{/if}}</label>{{else}}<p class="litm--camp-empty">{{localize "Litm.camp.no-relationship-members"}}</p>{{/each}}</div>{{/if}}
-		</fieldset>
-		{{#if isGM}}{{#if selectedChoiceLocked}}{{#if tabIsCurrent}}<button type="button" class="litm--camp-unlock-choice" data-camp-action="unlock-choice" data-phase="quality"><i class="fas fa-lock-open"></i> {{localize "Litm.camp.unlock-choice"}}</button>{{/if}}{{/if}}{{/if}}
+				</fieldset>
+			</div>
+		</div>
 	</section>
 	{{/if}}
 			</main>
@@ -206,8 +231,8 @@
 		<div class="litm--camp-footer-center">
 			{{#unless isGM}}
 			{{#if isSetup}}{{#unless isDraft}}{{#if tabIsCurrent}}<button type="button" class="{{#if playerPreparationReady}}primary active{{/if}}" data-camp-action="toggle-preparation-ready" {{#if playerPreparationReady}}disabled{{/if}}><i class="fas fa-circle-check"></i>{{localize "Litm.camp.ready"}}</button>{{/if}}{{/unless}}{{/if}}
-			{{#if isActivity}}{{#if tabIsCurrent}}<button type="button" class="{{#if playerActivitySubmitted}}primary active{{/if}}" data-camp-action="submit-activity" data-index="{{activityIndex}}" {{#if (or playerActivitySubmitted (not activityChoiceComplete))}}disabled{{/if}}><i class="fas fa-circle-check"></i>{{localize (ifThen playerActivitySubmitted "Litm.camp.choice-confirmed" "Litm.camp.confirm-choice")}}</button>{{/if}}{{/if}}
-			{{#if isQuality}}{{#if tabIsCurrent}}<button type="button" class="{{#if playerQualitySubmitted}}primary active{{/if}}" data-camp-action="submit-quality" {{#if (or playerQualitySubmitted (not qualityChoiceComplete))}}disabled{{/if}}><i class="fas fa-circle-check"></i>{{localize (ifThen playerQualitySubmitted "Litm.camp.choice-confirmed" "Litm.camp.confirm-choice")}}</button>{{/if}}{{/if}}
+			{{#if (and isActivity (ne activity.type "camp-action"))}}{{#if (and tabIsCurrent (not pending))}}<button type="button" class="{{#if playerActivitySubmitted}}primary active{{/if}}" data-camp-action="submit-activity" data-type="{{activity.type}}" data-index="{{activityIndex}}" {{#if (or playerActivitySubmitted (not activityChoiceComplete))}}disabled{{/if}}><i class="fas fa-circle-check"></i>{{localize (ifThen playerActivitySubmitted "Litm.camp.choice-confirmed" "Litm.camp.confirm-choice")}}</button>{{/if}}{{/if}}
+			{{#if isQuality}}{{#if (and tabIsCurrent (not pending))}}<button type="button" class="{{#if playerQualitySubmitted}}primary active{{/if}}" data-camp-action="submit-quality" {{#if (or playerQualitySubmitted (not qualityChoiceComplete))}}disabled{{/if}}><i class="fas fa-circle-check"></i>{{localize (ifThen playerQualitySubmitted "Litm.camp.choice-confirmed" "Litm.camp.confirm-choice")}}</button>{{/if}}{{/if}}
 			{{#if isActivity2}}<button type="button" data-camp-action="request-third"><i class="fas fa-envelope"></i>{{localize "Litm.camp.request-third"}}</button>{{/if}}
 			{{/unless}}
 			{{#if isGM}}{{#if tabIsCurrent}}{{#if isActivity2}}<button type="button" data-camp-action="skip-third">{{localize "Litm.camp.skip-third"}}</button>{{/if}}{{/if}}{{/if}}

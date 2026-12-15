@@ -26,6 +26,8 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	static #registered = false;
 	static #activeSignature = "";
 	static #mutationQueue = Promise.resolve();
+	static #requests = new Map();
+	static #approvals = new Map();
 
 	constructor(fellowshipId, options = {}) {
 		super(options);
@@ -46,9 +48,28 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			if (!game.user.isGM || !this.#isActiveGM()) return;
 			this.#queueMutation(data.fellowshipId, data.mutation, senderId);
 		});
+		Sockets.on("campClaim", async ({ data, senderId }) => {
+			if (!game.user.isGM || !this.#isActiveGM()) return;
+			const ok = await this.#queueMutation(
+				data.fellowshipId,
+				data,
+				senderId,
+			).catch(() => false);
+			Sockets.dispatch("campPermit", { token: data.token, ok: !!ok });
+		});
+		Sockets.on("campPermit", ({ data, senderId }) => {
+			if (!game.users.get(senderId)?.isGM) return;
+			const resolve = this.#requests.get(data.token);
+			if (resolve) resolve(data.ok);
+		});
+		Sockets.on("approveRoll", ({ data, senderId }) => {
+			if (data.camp && game.users.get(senderId)?.isGM) this.approveRoll(data);
+		});
+		Hooks.on("createChatMessage", (message) => this.#recordMessage(message));
 		Sockets.on("campOpen", ({ data }) => this.open(data.fellowshipId));
 		Sockets.on("campChanged", () => this.refreshAll());
 		Hooks.once("ready", () => this.refreshAll());
+		Hooks.on("userConnected", () => this.#resumeClaims());
 		Hooks.on("renderChatMessageHTML", (message, html) => {
 			const button = html.querySelector("[data-camp-history]");
 			if (!button) return;
@@ -198,15 +219,137 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		return !!this.getSession(fellowshipId);
 	}
 
-	/** Store the mechanical result of a Camp Action in its activity slot. */
-	static recordAction(camp, actorId, result) {
-		if (!camp?.fellowshipId || !camp.phaseIndex) return;
-		const mutation = {
-			type: "set",
-			path: `heroes.${actorId}.activities.${camp.phaseIndex - 1}.result`,
-			value: result,
-		};
-		if (game.user.isGM) return this.#queueMutation(camp.fellowshipId, mutation);
+	// A chat message is the durable receipt even if the initiating client disconnects.
+	static #recordMessage(message) {
+		if (!game.user.isGM || !this.#isActiveGM()) return;
+		const action = message.flags?.["litm-rn"]?.campAction;
+		if (!action?.token || !action.camp) return;
+		const { camp, actorId, token, method, power } = action;
+		const roll = message.rolls?.[0];
+		return this.recordAction(
+			camp,
+			actorId,
+			{
+				method,
+				power: roll?.options?.totalPower ?? power,
+				spendPower: roll?.power ?? action.spendPower ?? action.effects ?? null,
+				messageId: message.id,
+				total: roll?.total ?? null,
+				at: Date.now(),
+			},
+			token,
+		);
+	}
+
+	static #timers = new Set();
+
+	static #resumeClaims() {
+		if (!game.user.isGM || !this.#isActiveGM()) return;
+		for (const session of Object.values(
+			SharedStorage.readSetting("campSessions")?.active ?? {},
+		)) {
+			if (session.phase !== "activity") continue;
+			const { id: sessionId, fellowshipId, phaseIndex } = session;
+			for (const [actorId, hero] of Object.entries(session.heroes)) {
+				const slot = hero.activities[phaseIndex - 1];
+				const token = slot?.rollToken;
+				if (!token || this.#timers.has(token)) continue;
+				this.#timers.add(token);
+				setTimeout(
+					() => {
+						this.#timers.delete(token);
+						this.#recoverRoll(
+							{ sessionId, fellowshipId, phaseIndex },
+							actorId,
+							token,
+						);
+					},
+					Math.max(0, slot.rollExpires - Date.now()),
+				);
+			}
+		}
+	}
+
+	static #recoverRoll(camp, actorId, token) {
+		if (!game.user.isGM || !this.#isActiveGM()) return;
+		const session = this.getSession(camp.fellowshipId);
+		const slot = session?.heroes?.[actorId]?.activities?.[camp.phaseIndex - 1];
+		if (!slot || slot.rollToken !== token || session.id !== camp.sessionId)
+			return;
+		const message = game.messages.find(
+			(m) => m.flags?.["litm-rn"]?.campAction?.token === token,
+		);
+		if (message) return this.#recordMessage(message);
+		return this.recordAction(camp, actorId, null, token);
+	}
+
+	/** Return the current playable slot for this hero, independent of the selected roll tab. */
+	static rollContext(actorId) {
+		const actor = game.actors.get(actorId);
+		const session = this.getSession(actor?.system?.fellowshipId);
+		if (!session || session.state !== "active" || session.phase !== "activity")
+			return null;
+		if (!game.user.isGM && game.user.character?.id !== actorId) return null;
+		const {
+			id: sessionId,
+			fellowshipId,
+			phaseIndex,
+			bonus,
+			duration,
+		} = session;
+		const slot = session.heroes?.[actorId]?.activities?.[phaseIndex - 1];
+		if (!slot || slot.submitted || slot.pending || slot.rollToken) return null;
+		return { sessionId, fellowshipId, phaseIndex, bonus, duration };
+	}
+
+	/** Remember approval only for the actor, session, phase and power reviewed by a GM. */
+	static approveRoll({ camp, actorId, power }) {
+		if (!game.user.isGM || !camp) return;
+		const current = this.rollContext(actorId);
+		if (
+			current &&
+			current.sessionId === camp.sessionId &&
+			current.phaseIndex === camp.phaseIndex
+		)
+			this.#approvals.set(actorId, { ...camp, power });
+	}
+
+	/** Reserve the turn through the active GM before spending resources or creating chat. */
+	static async claimRoll(camp, actorId, power) {
+		const current = this.rollContext(actorId);
+		if (
+			!current ||
+			current.sessionId !== camp.sessionId ||
+			current.phaseIndex !== camp.phaseIndex
+		)
+			return null;
+		const token = foundry.utils.randomID();
+		const data = { ...current, actorId, token, power, type: "claimRoll" };
+		if (game.user.isGM && this.#isActiveGM())
+			return (await this.#queueMutation(current.fellowshipId, data))
+				? token
+				: null;
+		return new Promise((resolve) => {
+			const finish = (ok) => {
+				clearTimeout(timer);
+				this.#requests.delete(token);
+				resolve(ok ? token : null);
+			};
+			const timer = setTimeout(() => {
+				finish(false);
+				this.recordAction(camp, actorId, null, token);
+			}, 15000);
+			this.#requests.set(token, finish);
+			Sockets.dispatch("campClaim", data);
+		});
+	}
+
+	/** Finalize a reserved action or release it if message creation failed. */
+	static recordAction(camp, actorId, result, token) {
+		if (!camp?.sessionId || !token) return;
+		const mutation = { ...camp, type: "finishRoll", actorId, result, token };
+		if (game.user.isGM && this.#isActiveGM())
+			return this.#queueMutation(camp.fellowshipId, mutation);
 		Sockets.dispatch("campMutation", {
 			fellowshipId: camp.fellowshipId,
 			mutation,
@@ -223,6 +366,8 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
 	/** Refresh open Camp windows and persistent launch notices. */
 	static refreshAll() {
+		this.#resumeClaims();
+		game.litm?.LitmRollDialog?.refreshCampTabs?.();
 		const activeSignature = Object.keys(
 			SharedStorage.readSetting("campSessions")?.active ?? {},
 		)
@@ -286,9 +431,34 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const hookId = Hooks.on("renderDialogV2", (app, element) => {
 			if (app !== dialog) return;
 			Hooks.off("renderDialogV2", hookId);
+			for (const button of element.querySelectorAll("[data-camp-message]")) {
+				button.addEventListener("click", () => {
+					const id = button.dataset.campMessage;
+					const row = document.querySelector(
+						`[data-message-id="${CSS.escape(id)}"]`,
+					);
+					if (row) row.scrollIntoView({ block: "center" });
+					else {
+						const message = game.messages.get(id);
+						if (message?.visible)
+							new DialogV2({
+								window: { title: t("Litm.camp.result") },
+								content: message.content,
+								buttons: [
+									{
+										action: "close",
+										label: t("Litm.camp.close"),
+										default: true,
+									},
+								],
+							}).render({ force: true });
+					}
+				});
+			}
 			element.querySelectorAll("[data-history-tab]").forEach((button) =>
 				button.addEventListener("click", (event) => {
 					const actorId = event.currentTarget.dataset.historyTab;
+					element.querySelector(".litm--camp-history")?.scrollTo(0, 0);
 					element
 						.querySelectorAll("[data-history-tab]")
 						.forEach((entry) =>
@@ -318,10 +488,26 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		);
 	}
 
+	static #powerSummary(result) {
+		if (!result) return "";
+		if (result.method === "spend")
+			return `${t("Litm.ui.total-power")} ${Number(result.power ?? 0)}`;
+		const roll =
+			result.messageId && game.messages?.get?.(result.messageId)?.rolls?.[0];
+		const power = result.power ?? roll?.options?.totalPower;
+		const spend = result.spendPower ?? roll?.power;
+		const parts = [];
+		if (power != null)
+			parts.push(`${t("Litm.camp.roll-power")} ${Number(power)}`);
+		if (spend != null)
+			parts.push(`${t("Litm.ui.spend-power")} ${Number(spend)}`);
+		return parts.join(" · ");
+	}
+
 	static #decisionDetails(decisions, phase) {
 		const details = [];
 		for (const decision of Object.values(decisions ?? {})) {
-			if (!decision?.name) continue;
+			if (!decision?.name || decision.applied === false) continue;
 			let key = "";
 			if (decision.action === "expire")
 				key = decision.archive ? "history-archived" : "history-removed";
@@ -330,12 +516,19 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			else if (phase === "rest" && decision.action === "status")
 				key = "history-decreased";
 			if (!key) continue;
-			const suffix =
+			let suffix =
 				key === "history-decreased"
 					? ` ${Math.max(0, Number(decision.decrease) || 0)}`
 					: "";
+			if (decision.beforeLevel != null)
+				suffix = ` ${Math.max(0, Number(decision.decrease) || 0)} (${Number(decision.beforeLevel)} → ${Number(decision.afterLevel)})`;
+			if (phase === "preparation" && decision.timing === "after")
+				suffix += ` (${t("Litm.camp.remove-after")})`;
+			const source = decision.sourceName
+				? ` · ${foundry.utils.escapeHTML(decision.sourceName)}`
+				: "";
 			details.push(
-				`${t(`Litm.camp.${key}`)}${suffix}: ${foundry.utils.escapeHTML(decision.name)}`,
+				`${t(`Litm.camp.${key}`)}${suffix}: ${foundry.utils.escapeHTML(decision.name)}${source}`,
 			);
 		}
 		return details;
@@ -344,16 +537,21 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	static #renderHeroHistory(session, hero, index) {
 		const list = (lines) =>
 			`<ul>${lines.map((line) => `<li>${line}</li>`).join("")}</ul>`;
-		const preparation = hero.preparationReady
-			? this.#decisionDetails(
-					session.preparation?.[hero.actorId],
-					"preparation",
-				)
-			: [t("Litm.camp.skip-activity")];
+		const preparation =
+			hero.preparationReady ||
+			Object.values(session.preparation?.[hero.actorId] ?? {}).some(
+				(d) => d.applied,
+			)
+				? this.#decisionDetails(
+						session.preparation?.[hero.actorId],
+						"preparation",
+					)
+				: [t("Litm.camp.skip-activity")];
 		const sections = [
 			`<section><h4>${t("Litm.camp.setup")}</h4>${list(preparation.length ? preparation : [t("Litm.camp.history-no-changes")])}</section>`,
 		];
 		for (const [activityIndex, activity] of (hero.activities ?? []).entries()) {
+			if (activityIndex === 2 && session.thirdEnabled === false) continue;
 			const heading = t("Litm.camp.activity-n").replace(
 				"{number}",
 				activityIndex + 1,
@@ -363,9 +561,13 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				!activity?.submitted ||
 				!activity.type ||
 				activity.type === "skip-activity"
-			)
-				details.push(t("Litm.camp.skip-activity"));
-			else if (activity.type === "rest")
+			) {
+				sections.push(
+					`<section><h4>${heading}: ${t("Litm.camp.skip-activity")}</h4></section>`,
+				);
+				continue;
+			}
+			if (activity.type === "rest")
 				details.push(...this.#decisionDetails(activity.choices, "rest"));
 			else if (activity.type === "reflect") {
 				const benefit =
@@ -375,23 +577,34 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				details.push(
 					`${foundry.utils.escapeHTML(activity.result?.themeName || "—")} — ${benefit}`,
 				);
+				if (activity.result?.previous != null)
+					details.push(
+						[
+							Number(activity.result.previous),
+							Number(activity.result.previous) + 1,
+						].join(" → "),
+					);
 			} else if (activity.type === "camp-action") {
 				const method =
 					activity.result?.method === "roll"
 						? t("Litm.camp.history-with-roll")
 						: t("Litm.camp.history-without-roll");
-				const power =
-					activity.result?.method === "spend"
-						? activity.result.effects
-						: activity.result?.power;
+				const result = activity.result ?? {};
 				details.push(
-					`${t("Litm.camp.history-power")}: ${Number(power) || 0} (${method})`,
+					[method, this.#powerSummary(result)].filter(Boolean).join(" · "),
 				);
+				if (result.total != null)
+					details.push(`${t("Litm.camp.result")} ${Number(result.total)}`);
+				if (result.messageId && game.messages.get(result.messageId)?.visible)
+					details.push(
+						`<button type="button" data-camp-message="${foundry.utils.escapeHTML(result.messageId)}">${t("Litm.camp.show-roll")}</button>`,
+					);
 			}
-			const activityName =
-				activity?.type && activity.type !== "skip-activity"
-					? foundry.utils.escapeHTML(t(`Litm.camp.${activity.type}`))
-					: t("Litm.camp.skip-activity");
+			if (activity?.order)
+				details.unshift(`${t("Litm.camp.order")} ${Number(activity.order)}`);
+			const activityName = foundry.utils.escapeHTML(
+				t(`Litm.camp.${activity.type}`),
+			);
 			sections.push(
 				`<section><h4>${heading}: ${activityName}</h4>${list(details.length ? details : [t("Litm.camp.history-no-changes")])}</section>`,
 			);
@@ -404,8 +617,16 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			);
 		else if (hero.quality.type === "relationship")
 			quality.push(
-				`${t("Litm.camp.history-relationship")}: ${foundry.utils.escapeHTML(hero.quality.relationshipName || "—")}`,
+				`${t(hero.quality.created ? "Litm.camp.created" : "Litm.camp.history-relationship")}: ${foundry.utils.escapeHTML(hero.quality.relationshipName || "—")}`,
 			);
+		if (hero.quality?.order)
+			quality.unshift(`${t("Litm.camp.order")} ${Number(hero.quality.order)}`);
+		if (
+			hero.quality?.submitted &&
+			hero.quality.type === "relationship" &&
+			hero.quality.fellowName
+		)
+			quality.push(foundry.utils.escapeHTML(hero.quality.fellowName));
 		sections.push(
 			`<section><h4>${t("Litm.camp.quality-time")}</h4>${list(quality.length ? quality : [t("Litm.camp.skip-activity")])}</section>`,
 		);
@@ -460,12 +681,17 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 
 	static #queueMutation(fellowshipId, mutation, senderId = game.user.id) {
-		const operation = this.#mutationQueue.then(() =>
+		return this.#enqueue(() =>
 			this.#applyMutation(fellowshipId, mutation, senderId),
 		);
-		this.#mutationQueue = operation.catch((error) =>
-			console.error("litm-rn | Camp mutation failed", error),
-		);
+	}
+
+	static #enqueue(task) {
+		const operation = this.#mutationQueue.then(task);
+		this.#mutationQueue = operation.catch((error) => {
+			console.error("litm-rn | Camp mutation failed", error);
+			globalThis.ui?.notifications?.error(t("Litm.camp.failed"));
+		});
 		return operation;
 	}
 
@@ -473,24 +699,63 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const before = foundry.utils.deepClone(this.getSession(fellowshipId));
 		const session = foundry.utils.deepClone(before);
 		if (!session || session.state !== "active") return;
+		if (mutation.sessionId && mutation.sessionId !== session.id) return;
 		const sender = game.users.get(senderId);
 		const senderActor = sender?.character;
-		const isGM = sender?.isGM ?? game.user.isGM;
+		if (!sender) return;
+		const isGM = sender.isGM;
 		if (!isGM && senderActor?.system?.fellowshipId !== fellowshipId) return;
 
+		if (mutation.type === "claimRoll" || mutation.type === "finishRoll") {
+			const { actorId, token, phaseIndex, sessionId, power } = mutation;
+			if (!isGM && senderActor?.id !== actorId) return;
+			if (
+				!token ||
+				session.id !== sessionId ||
+				session.phase !== "activity" ||
+				session.phaseIndex !== phaseIndex
+			)
+				return;
+			const slot = session.heroes[actorId]?.activities?.[phaseIndex - 1];
+			if (!slot || slot.pending || slot.submitted) return;
+			if (mutation.type === "claimRoll") {
+				if (
+					slot.rollToken ||
+					!Number.isFinite(power) ||
+					game.actors.get(actorId)?.system?.fellowshipId !== fellowshipId
+				)
+					return;
+				const approved = this.#approvals.get(actorId);
+				if (
+					!isGM &&
+					(approved?.sessionId !== sessionId ||
+						approved.phaseIndex !== phaseIndex ||
+						approved.power !== power)
+				)
+					return;
+				slot.rollToken = token;
+				slot.rollExpires = Date.now() + 60000;
+				slot.type = "camp-action";
+				this.#approvals.delete(actorId);
+			} else {
+				if (slot.rollToken !== token || (mutation.result && !isGM)) return;
+				slot.rollToken = "";
+				slot.rollExpires = 0;
+				if (mutation.result) {
+					slot.result = mutation.result;
+					this.#completeChoice(session, slot);
+				}
+			}
+			await this.#saveSession(session, before);
+			return true;
+		}
 		if (mutation.type === "set") {
 			if (!this.#canSetPath(mutation.path, senderActor?.id, isGM, session))
 				return;
 			this.#hydrateDecisionSnapshot(session, mutation.path);
-			const activityType = mutation.path.match(
-				/^(heroes\.[^.]+\.activities\.\d+)\.type$/,
-			);
-			if (activityType)
-				foundry.utils.setProperty(session, activityType[1], {
-					...this.#emptyActivity(),
-					type: mutation.value,
-				});
-			else foundry.utils.setProperty(session, mutation.path, mutation.value);
+			foundry.utils.setProperty(session, mutation.path, mutation.value);
+			if (/\.quality\.(tagId|type)$/.test(mutation.path))
+				session.heroes[mutation.path.split(".")[1]].quality.conflict = false;
 			if (/\.(action|name|value|values)$/.test(mutation.path)) {
 				const base = mutation.path.replace(/\.(action|name|value|values)$/, "");
 				const decision = foundry.utils.getProperty(session, base) ?? {};
@@ -508,16 +773,6 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			)?.[1];
 			if (preparationActorId && session.heroes[preparationActorId])
 				session.heroes[preparationActorId].preparationReady = false;
-			const resultActivity = mutation.path.match(
-				/^heroes\.([^.]+)\.activities\.(\d+)\.result$/,
-			);
-			if (resultActivity) {
-				const activity =
-					session.heroes?.[resultActivity[1]]?.activities?.[
-						Number(resultActivity[2])
-					];
-				if (activity && !isGM) activity.submitted = true;
-			}
 		} else if (mutation.type === "setDecision") {
 			if (
 				!this.#canSetPath(
@@ -575,57 +830,117 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			const hero = session.heroes[actorId];
 			if (hero.preparationReady) return;
 			hero.preparationReady = true;
-		} else if (mutation.type === "submitActivity") {
-			if (isGM) return;
-			const actorId = mutation.actorId;
-			if (!isGM && actorId !== senderActor?.id) return;
+		} else if (
+			[
+				"submitActivity",
+				"submitQuality",
+				"acceptChoice",
+				"returnChoice",
+			].includes(mutation.type)
+		) {
+			const { actorId, index } = mutation;
+			const sending = mutation.type.startsWith("submit");
+			const quality = session.phase === "quality";
+			if (sending ? isGM || actorId !== senderActor?.id : !isGM) return;
+			if (sending && quality !== (mutation.type === "submitQuality")) return;
+			if (!sending && session.phase !== mutation.phase) return;
 			if (
-				session.phase !== "activity" ||
-				mutation.index !== session.phaseIndex - 1
+				!quality &&
+				(session.phase !== "activity" || index !== session.phaseIndex - 1)
 			)
 				return;
-			const activity = session.heroes?.[actorId]?.activities?.[mutation.index];
-			if (!activity || activity.submitted) return;
-			if (!activity.type) return;
-			if (activity.type === "reflect" && !activity.themeId) return;
-			if (activity.type === "camp-action" && !activity.result) return;
-			await this.#applyActivity(session, actorId, mutation.index);
-			activity.submitted = true;
-		} else if (mutation.type === "submitQuality") {
-			if (isGM) return;
-			const actorId = mutation.actorId;
+			const hero = session.heroes[actorId];
+			const choice = quality ? hero?.quality : hero?.activities?.[index];
+			if (!choice || choice.submitted || choice.rollToken) return;
 			if (
-				!actorId ||
-				(!isGM && actorId !== senderActor?.id) ||
-				session.phase !== "quality"
+				sending
+					? choice.pending
+					: !choice.pending || choice.pending !== mutation.requestId
 			)
 				return;
-			const quality = session.heroes?.[actorId]?.quality;
-			if (!quality || quality.submitted) return;
-			if (quality.type === "tag") {
-				if (!quality.tagId) return;
-				const fellowship = game.items.get(session.fellowshipId);
-				const selectedTag = [
-					fellowship?.system?.themeTag,
-					...(fellowship?.system?.powerTags ?? []),
-				].find((tag) => tag?.id === quality.tagId);
-				if (!selectedTag?.isScratched) {
-					quality.tagId = "";
-					await this.#saveSession(session, before);
-					return;
+			if (mutation.expectedType && mutation.expectedType !== choice.type)
+				return;
+			if (mutation.type === "returnChoice") {
+				choice.pending = "";
+				delete choice.restSnapshot;
+			} else {
+				if (quality) {
+					if (choice.type === "tag") {
+						const system = game.items.get(fellowshipId)?.system;
+						const tag = [system?.themeTag, ...(system?.powerTags ?? [])].find(
+							(entry) => entry?.id === choice.tagId,
+						);
+						if (!tag?.isScratched) {
+							choice.pending = "";
+							choice.tagId = "";
+							choice.conflict = true;
+							return this.#saveSession(session, before);
+						}
+						choice.tagName = tag.name;
+					} else if (
+						choice.type !== "relationship" ||
+						!session.heroes[choice.relationshipActorId] ||
+						choice.relationshipActorId === actorId
+					)
+						return;
+					choice.conflict = false;
+				} else {
+					if (!["rest", "reflect", "skip-activity"].includes(choice.type))
+						return;
+					if (choice.type === "reflect" && !choice.themeId) return;
+					if (
+						["rest", "reflect"].includes(choice.type) &&
+						hero.activities
+							.slice(0, index)
+							.some((entry) => entry.submitted && entry.type === choice.type)
+					)
+						return;
+					if (choice.type === "skip-activity" && index !== 2) return;
+				}
+				if (sending) {
+					if (choice.type === "rest") {
+						// Freeze the rows before applying removals or changing scratched state.
+						const { statuses, expirable, scratched, storyThemes } =
+							this.#collectResources(game.actors.get(actorId));
+						choice.restSnapshot = {
+							statuses,
+							expirable,
+							scratched,
+							storyThemes,
+						};
+					}
+					this.#approvals.delete(actorId);
+					choice.pending = foundry.utils.randomID();
+				} else {
+					if (quality) {
+						await this.#applyQuality(session, actorId);
+						if (choice.type === "tag") {
+							const updated = game.items.get(fellowshipId)?.system;
+							const restored = [
+								updated?.themeTag,
+								...(updated?.powerTags ?? []),
+							].find((tag) => tag?.id === choice.tagId);
+							if (!restored || restored.isScratched)
+								throw new Error("Fellowship tag was not restored");
+							for (const other of Object.values(session.heroes)) {
+								const q = other.quality;
+								if (
+									!q ||
+									q === choice ||
+									q.submitted ||
+									q.type !== "tag" ||
+									q.tagId !== choice.tagId
+								)
+									continue;
+								q.pending = "";
+								q.tagId = "";
+								q.conflict = true;
+							}
+						}
+					} else await this.#applyActivity(session, actorId, index);
+					this.#completeChoice(session, choice);
 				}
 			}
-			if (quality.type === "relationship") {
-				if (
-					!quality.relationshipActorId ||
-					!session.heroes[quality.relationshipActorId] ||
-					quality.relationshipActorId === actorId
-				)
-					return;
-			}
-			if (!["tag", "relationship"].includes(quality.type)) return;
-			await this.#applyQuality(session, actorId);
-			quality.submitted = true;
 		} else if (mutation.type === "chooseRelationship") {
 			const actorId = mutation.actorId;
 			const fellowActorId = mutation.fellowActorId;
@@ -635,6 +950,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			if (
 				session.phase !== "quality" ||
 				!hero ||
+				hero.quality?.pending ||
 				hero.quality?.submitted ||
 				!session.heroes[fellowActorId]
 			)
@@ -652,18 +968,17 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			if (!hero) return;
 			if (mutation.phase === "setup" && session.phase === "setup")
 				hero.preparationReady = false;
-			else if (mutation.phase === "quality" && session.phase === "quality")
-				hero.quality.submitted = false;
-			else if (
-				mutation.phase === "activity" &&
-				session.phase === "activity" &&
-				mutation.index === session.phaseIndex - 1
-			) {
-				hero.activities[mutation.index].submitted = false;
-			} else return;
+			else return;
 		} else return;
 
 		await this.#saveSession(session, before);
+	}
+
+	static #completeChoice(session, choice) {
+		choice.pending = "";
+		choice.submitted = true;
+		session.acceptedCount = (session.acceptedCount ?? 0) + 1;
+		choice.order = session.acceptedCount;
 	}
 
 	static #hydrateDecisionSnapshot(session, path) {
@@ -720,17 +1035,21 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			);
 		} else if (activity.type === "reflect" && activity.themeId) {
 			const actor = game.actors.get(actorId);
-			if (!actor) return;
+			if (!actor) throw new Error("Missing Camp actor");
 			const themes = cloneCollection(actor.system.themes ?? []);
 			const theme = themes.find((entry) => entry.id === activity.themeId);
-			if (!theme) return;
+			if (!theme) throw new Error("Missing Camp theme");
 			const isCamp = session.duration === "camp";
+			const previous = Number(
+				(isCamp ? theme.improve : theme.availableImprovements) ?? 0,
+			);
 			if (isCamp) theme.improve = Number(theme.improve ?? 0) + 1;
 			else
 				theme.availableImprovements =
 					Number(theme.availableImprovements ?? 0) + 1;
 			activity.result = {
 				method: "reflect",
+				previous,
 				themeName: theme.name || "",
 				benefit: isCamp ? "experience" : "improvement",
 			};
@@ -760,6 +1079,14 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (activityMatch) {
 			const targetActorId = activityMatch[1];
 			const index = Number(activityMatch[2]);
+			const activity = session.heroes?.[targetActorId]?.activities?.[index];
+			if (!activity || activity.pending || activity.rollToken) return false;
+			if (
+				!/^(type|themeId|choices\.[^.]+(?:\.[^.]+)?)$/.test(
+					path.slice(activityMatch[0].length),
+				)
+			)
+				return false;
 			if (!isGM && targetActorId !== actorId) return false;
 			return (
 				session.phase === "activity" &&
@@ -770,6 +1097,8 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const qualityMatch = path.match(/^heroes\.([^.]+)\.quality\./);
 		if (qualityMatch) {
 			const targetActorId = qualityMatch[1];
+			if (session.heroes?.[targetActorId]?.quality?.pending) return false;
+			if (!/\.quality\.(type|tagId|relationshipName)$/.test(path)) return false;
 			if (!isGM && targetActorId !== actorId) return false;
 			return (
 				session.phase === "quality" &&
@@ -977,9 +1306,6 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (!isGM) this._selectedActorId = playerActorId;
 		else if (!this._selectedActorId || !session.heroes[this._selectedActorId])
 			this._selectedActorId = members[0]?.id;
-		const resources = Object.fromEntries(
-			members.map((actor) => [actor.id, CampDialog.#collectResources(actor)]),
-		);
 		const fellowship = game.items.get(session.fellowshipId);
 		const heroes = members.map((actor) => {
 			const hero = session.heroes[actor.id];
@@ -1004,6 +1330,8 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 						? t(`Litm.camp.${currentActivity.type}`)
 						: t("Litm.camp.not-selected"),
 				submitted: !!currentActivity?.submitted,
+				pending: !!currentActivity?.pending,
+				qualityPending: !!hero.quality?.pending,
 				thirdRequested: session.thirdRequestedBy?.includes(actor.id) ?? false,
 				qualitySubmitted: !!hero.quality?.submitted,
 				qualityLabel,
@@ -1013,32 +1341,36 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const selectedHero = session.heroes[this._selectedActorId];
 		const activityIndex = viewedActivityIndex;
 		const activity = selectedHero?.activities?.[activityIndex] ?? null;
-		const selectedResources = resources[this._selectedActorId] ?? {
-			expirable: [],
-			backpack: [],
-			tracking: [],
-			statuses: [],
-			scratched: [],
-			storyThemes: [],
-		};
+		const isRest =
+			this._tab.startsWith("activity-") && activity?.type === "rest";
+		const snapshot =
+			isRest &&
+			(activity.pending || activity.submitted) &&
+			activity.restSnapshot;
+		const selectedResources = snapshot
+			? { ...snapshot, backpack: [], tracking: [] }
+			: CampDialog.#collectResources(selectedActor);
 		const preparationChoices =
 			session.preparation?.[this._selectedActorId] ?? {};
-		const standardResources = [
-			selectedResources.expirable,
-			selectedResources.backpack,
-			selectedResources.tracking,
-			selectedResources.statuses,
-			selectedResources.scratched,
-		].flat();
+		const standardResources = () =>
+			[
+				selectedResources.expirable,
+				selectedResources.backpack,
+				selectedResources.tracking,
+				selectedResources.statuses,
+				selectedResources.scratched,
+			].flat();
 		const storyThemeResources = selectedResources.storyThemes.flatMap(
 			(theme) => theme.tags,
 		);
 		const allKeys = new Set(
-			[...standardResources, ...storyThemeResources].map(
+			[...standardResources(), ...storyThemeResources].map(
 				(resource) => resource.key,
 			),
 		);
-		for (const [key, decision] of Object.entries(preparationChoices)) {
+		for (const [key, decision] of Object.entries(
+			this._tab === "setup" ? preparationChoices : {},
+		)) {
 			if (allKeys.has(key) || !decision?.name || !decision.preparationGroup)
 				continue;
 			selectedResources[decision.preparationGroup]?.push({
@@ -1047,7 +1379,9 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			});
 			allKeys.add(key);
 		}
-		for (const [key, decision] of Object.entries(activity?.choices ?? {})) {
+		for (const [key, decision] of Object.entries(
+			isRest && !snapshot ? (activity.choices ?? {}) : {},
+		)) {
 			if (allKeys.has(key) || !decision?.name || !decision.resourceGroup)
 				continue;
 			if (decision.resourceGroup === "storyThemes") continue;
@@ -1057,7 +1391,16 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			});
 			allKeys.add(key);
 		}
-		for (const resource of [...standardResources, ...storyThemeResources]) {
+		for (const resource of [...standardResources(), ...storyThemeResources]) {
+			// Hero theme rows in saved Rest snapshots use the generic "tag" type.
+			resource.isPowerTag =
+				isRest &&
+				(["powerTag", "themeTag", "powerCrispy", "themeCrispy"].includes(
+					resource.type,
+				) ||
+					CampDialog.#decodeResourceKey(resource.key).startsWith(
+						"actor:system.themes.",
+					));
 			const defaults = {
 				action: "keep",
 				timing: "now",
@@ -1094,6 +1437,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const usedTypes =
 			selectedHero?.activities
 				?.slice(0, activityIndex)
+				.filter((entry) => entry.submitted)
 				.map((entry) => entry.type) ?? [];
 		const themes = (selectedActor?.system?.themes ?? [])
 			.filter((theme) => !theme.isEmpty)
@@ -1106,11 +1450,18 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			fellowship?.system?.themeTag,
 			...(fellowship?.system?.powerTags ?? []),
 		]
-			.filter((tag) => tag?.isScratched)
+			.filter(
+				(tag) =>
+					tag?.isScratched ||
+					(tag &&
+						selectedHero?.quality?.submitted &&
+						tag.id === selectedHero.quality.tagId),
+			)
 			.map((tag) => ({
 				id: tag.id,
 				name: tag.name,
 				selected: selectedHero?.quality?.tagId === tag.id,
+				scratched: tag.isScratched,
 			}));
 		const storedRelationships = selectedActor?.system?.relationships ?? [];
 		const selectedRelationshipActorId =
@@ -1137,17 +1488,21 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const playerOwnsSelected = this._selectedActorId === playerActorId;
 		const selectedPreparationReady =
 			!!session.heroes[this._selectedActorId]?.preparationReady;
-		const selectedActivitySubmitted = !!activity?.submitted;
+		const review = this._tab === "quality" ? selectedHero?.quality : activity;
+		const pending = this._tab !== "setup" && !!review?.pending;
+		const selectedActivitySubmitted =
+			!!activity?.submitted || !!activity?.rollToken;
 		const activityChoiceComplete =
 			!!activity?.type &&
 			(activity.type !== "reflect" || !!activity.themeId) &&
 			(activity.type !== "camp-action" || !!activity.result);
 		const selectedChoiceLocked =
-			this._tab === "setup"
+			pending ||
+			(this._tab === "setup"
 				? selectedPreparationReady
 				: this._tab.startsWith("activity-")
 					? selectedActivitySubmitted
-					: this._tab === "quality" && !!selectedHero?.quality?.submitted;
+					: this._tab === "quality" && !!selectedHero?.quality?.submitted);
 		this._phaseKey ||= `${session.phase}:${session.phaseIndex}`;
 		const playerPhaseEditable =
 			(this._tab === "setup" && session.phase === "setup") ||
@@ -1179,6 +1534,8 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				!!session.heroes[playerActorId]?.activities?.[activityIndex]?.submitted,
 			playerQualitySubmitted:
 				!!session.heroes[playerActorId]?.quality?.submitted,
+			pending,
+			review,
 			activityChoiceComplete,
 			qualityChoiceComplete,
 			durationLabel: t(`Litm.camp.duration-${session.duration}`),
@@ -1186,6 +1543,10 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			selectedHero,
 			selectedActor,
 			resources: selectedResources,
+			campPowerSummary:
+				activity?.type === "camp-action"
+					? CampDialog.#powerSummary(activity.result)
+					: "",
 			activity,
 			activityIndex,
 			setupEditable: isGM,
@@ -1223,6 +1584,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			scratched: [],
 			storyThemes: [],
 		};
+		if (!actor) return result;
 		const seen = new Set();
 		const addTag = (group, key, tag, extra = {}) => {
 			if (!tag?.name || seen.has(key)) return;
@@ -1238,7 +1600,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				...extra,
 			});
 		};
-		for (const effect of actor.effects) {
+		for (const effect of actor.effects ?? []) {
 			const flags = effect.flags?.["litm-rn"] ?? {};
 			const value =
 				Number(flags.value) || (flags.values?.findLastIndex(Boolean) ?? -1) + 1;
@@ -1309,9 +1671,8 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			}
 		}
 
-		for (const item of actor.items.filter(
-			(entry) => entry.type === "story" && !entry.system.isArchived,
-		)) {
+		for (const item of actor.items.values()) {
+			if (item.type !== "story" || item.system.isArchived) continue;
 			const storyTheme = {
 				id: item.id,
 				name: item.name,
@@ -1692,20 +2053,11 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	#mutate(mutation) {
 		if (this._draftSession) {
 			if (mutation.type === "set") {
-				const activityType = mutation.path.match(
-					/^(heroes\.[^.]+\.activities\.\d+)\.type$/,
+				foundry.utils.setProperty(
+					this._draftSession,
+					mutation.path,
+					mutation.value,
 				);
-				if (activityType)
-					foundry.utils.setProperty(this._draftSession, activityType[1], {
-						...CampDialog.#emptyActivity(),
-						type: mutation.value,
-					});
-				else
-					foundry.utils.setProperty(
-						this._draftSession,
-						mutation.path,
-						mutation.value,
-					);
 				if (/\.(action|name|value|values)$/.test(mutation.path)) {
 					const base = mutation.path.replace(
 						/\.(action|name|value|values)$/,
@@ -1754,7 +2106,8 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			}
 			return this.render();
 		}
-		if (game.user.isGM)
+		mutation.sessionId = this.session?.id;
+		if (game.user.isGM && CampDialog.#isActiveGM())
 			return CampDialog.#queueMutation(this.fellowshipId, mutation);
 		Sockets.dispatch("campMutation", {
 			fellowshipId: this.fellowshipId,
@@ -1796,6 +2149,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		} else if (action === "submit-activity") {
 			this.#mutate({
 				type: "submitActivity",
+				expectedType: button.dataset.type,
 				actorId: this._selectedActorId,
 				index: Number(button.dataset.index),
 			});
@@ -1806,6 +2160,17 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				type: "chooseRelationship",
 				actorId: this._selectedActorId,
 				fellowActorId: button.dataset.fellowActorId,
+			});
+		} else if (
+			["accept-choice", "return-choice"].includes(action) &&
+			game.user.isGM
+		) {
+			this.#mutate({
+				type: action === "accept-choice" ? "acceptChoice" : "returnChoice",
+				actorId: this._selectedActorId,
+				phase: button.dataset.phase,
+				index: Number(button.dataset.index),
+				requestId: button.dataset.requestId,
 			});
 		} else if (action === "unlock-choice" && game.user.isGM) {
 			const confirmed = await DialogV2.confirm({
@@ -1829,13 +2194,13 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				actorId: game.user.character?.id,
 			});
 		} else if (action === "advance-phase" && game.user.isGM) {
-			await this.#advancePhase();
+			await this.#queuePhase(() => this.#advancePhase());
 		} else if (action === "skip-third" && game.user.isGM) {
-			await this.#skipThird();
+			await this.#queuePhase(() => this.#skipThird());
 		} else if (action === "start-third-late" && game.user.isGM) {
-			await this.#startThirdLate();
+			await this.#queuePhase(() => this.#startThirdLate());
 		} else if (action === "finish-camp" && game.user.isGM) {
-			await this.#finishCamp();
+			await this.#queuePhase(() => this.#finishCamp());
 		} else if (
 			action === "start-camp" &&
 			game.user.isGM &&
@@ -1847,7 +2212,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			CampDialog.#instances.set(this.fellowshipId, this);
 			await this.render({ force: true });
 		} else if (action === "cancel-camp" && game.user.isGM) {
-			await this.#cancelCamp();
+			await this.#queuePhase(() => this.#cancelCamp());
 		}
 	}
 
@@ -1932,54 +2297,77 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 
 	#openCampRoll(index) {
-		const session = this.session;
-		const camp = {
-			sessionId: session.id,
-			fellowshipId: session.fellowshipId,
-			phaseIndex: index + 1,
-			bonus: session.bonus,
-			duration: session.duration,
-		};
+		const camp = CampDialog.rollContext(this._selectedActorId);
+		if (!camp || camp.phaseIndex !== index + 1) return;
 		if (game.user.isGM) {
-			game.litm.LitmRollDialog.openForGm(this._selectedActorId, {
-				camp,
-				type: "tracked",
-			});
+			game.litm.LitmRollDialog.openForGm(this._selectedActorId, { camp });
 			return;
 		}
-		const existing = game.litm.LitmRollDialog.findOpen?.(
-			this._selectedActorId,
-			camp,
-		);
-		if (existing) {
-			existing.render({ force: true });
-			return;
-		}
-		const dialog = new game.litm.LitmRollDialog(this._selectedActorId, {
-			type: "camp",
-			camp,
+		const sheet = game.actors.get(this._selectedActorId)?.sheet;
+		sheet?.rollDialog?.selectCamp();
+		sheet?.renderRollDialog();
+	}
+
+	#queuePhase(task) {
+		if (!CampDialog.#isActiveGM())
+			return ui.notifications.warn(t("Litm.camp.active-gm"));
+		const original = this.session;
+		return CampDialog.#enqueue(() => {
+			const session = this.session;
+			if (
+				!session ||
+				session.id !== original.id ||
+				session.phase !== original.phase ||
+				session.phaseIndex !== original.phaseIndex
+			)
+				return;
+			if (
+				Object.values(session.heroes).some((hero) =>
+					hero.activities.some((a) => a.rollToken),
+				)
+			)
+				return ui.notifications.warn(t("Litm.camp.rolling"));
+			return task();
 		});
-		dialog.render({ force: true });
+	}
+
+	async #confirmIncomplete(session) {
+		const waiting = [];
+		const missing = [];
+		for (const hero of Object.values(session.heroes)) {
+			const choice =
+				session.phase === "quality"
+					? hero.quality
+					: hero.activities[session.phaseIndex - 1];
+			if (choice?.submitted) continue;
+			const name = foundry.utils.escapeHTML(CampDialog.#historyActorName(hero));
+			if (choice?.pending)
+				waiting.push(
+					`${name} · ${foundry.utils.escapeHTML(t(`Litm.camp.${session.phase === "quality" ? (choice.type === "tag" ? "recover-fellowship-tag" : "tend-relationship") : choice.type}`))}`,
+				);
+			else missing.push(name);
+		}
+		if (!waiting.length && !missing.length) return true;
+		const rows = [
+			waiting.length && [t("Litm.camp.waiting"), waiting],
+			missing.length && [t("Litm.camp.not-sent"), missing],
+		]
+			.filter(Boolean)
+			.map(([label, names]) => `<p><b>${label}</b> · ${names.join(", ")}</p>`);
+		return DialogV2.confirm({
+			window: { title: t("Litm.camp.incomplete-phase") },
+			content: `${rows.join("")}<p>${t("Litm.camp.skip-warning")}</p>`,
+		});
 	}
 
 	async #advancePhase() {
 		const before = foundry.utils.deepClone(this.session);
 		const session = foundry.utils.deepClone(before);
-		if (session.phase === "activity") {
-			const activities = Object.values(session.heroes).map(
-				(hero) => hero.activities[session.phaseIndex - 1],
-			);
-			const incomplete = activities.some(
-				(activity) => !activity.type || !activity.submitted,
-			);
-			if (incomplete) {
-				const proceed = await DialogV2.confirm({
-					window: { title: t("Litm.camp.incomplete-phase") },
-					content: `<p>${t("Litm.camp.incomplete-phase-warning")}</p>`,
-				});
-				if (!proceed) return;
-			}
-		}
+		if (
+			session.phase === "activity" &&
+			!(await this.#confirmIncomplete(session))
+		)
+			return;
 		if (session.phase === "setup") {
 			await CampDialog.#applyDecisionSet(session, "preparation", "now");
 			session.phase = "activity";
@@ -2027,6 +2415,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const before = foundry.utils.deepClone(this.session);
 		const session = foundry.utils.deepClone(before);
 		if (session.phase !== "activity" || session.phaseIndex !== 2) return;
+		if (!(await this.#confirmIncomplete(session))) return;
 		session.thirdEnabled = false;
 		session.phase = "quality";
 		session.phaseIndex = 0;
@@ -2058,6 +2447,8 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			path === "preparation" ? decisions : { [path.split(".")[1]]: decisions },
 		)) {
 			const actor = game.actors.get(actorId);
+			if (!actor && path !== "preparation")
+				throw new Error("Missing Camp actor");
 			if (!actor) continue;
 			const entries = Object.entries(actorDecisions ?? {}).sort(
 				([left], [right]) => {
@@ -2075,7 +2466,11 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 					decision.action === "keep"
 				)
 					continue;
-				await this.#applyResourceDecision(actor, key, decision);
+				decision.applied = !!(await this.#applyResourceDecision(
+					actor,
+					key,
+					decision,
+				));
 			}
 		}
 	}
@@ -2109,59 +2504,68 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 						original[index + decrease] ? index + 1 : false,
 					);
 					const value = values.findLastIndex(Boolean) + 1;
+					decision.beforeLevel = original.findLastIndex(Boolean) + 1;
+					decision.afterLevel = value;
 					if (!value) {
 						await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
-						return;
+						return true;
 					}
 					update["flags.litm-rn.value"] = value;
 					update["flags.litm-rn.values"] = values;
 				}
 				await actor.updateEmbeddedDocuments("ActiveEffect", [update]);
 			}
-			return;
+			return true;
 		}
+		// Prepared collections are arrays. The persisted source is keyed by record ID.
 		const [kind, ...parts] = decodedKey.split(":");
-		let document = actor;
-		let path;
-		if (kind === "item") {
-			document = actor.items.get(parts.shift());
-			path = parts.join(":");
-		} else path = parts.join(":");
-		if (!document || !path) return;
-		let tagId = "";
-		[path, tagId = ""] = path.split("|");
-		const indexedPath = path.match(/^(.*)\.(\d+)$/);
-		if (indexedPath && tagId) {
-			const current =
-				foundry.utils.getProperty(document._source, indexedPath[1]) ?? [];
-			const currentIndex = current.findIndex((entry) => entry.id === tagId);
-			if (currentIndex < 0) return;
-			path = `${indexedPath[1]}.${currentIndex}`;
+		const document = kind === "item" ? actor.items.get(parts.shift()) : actor;
+		if (!document || !["restore", "expire"].includes(decision.action)) return;
+		const [path, tagId] = parts.join(":").split("|");
+		const [, field, index, nested] =
+			path.match(
+				/^system\.(backpackTags|themes|powerTags|weaknessTags|themeTag)(?:\.(\d+))?(?:\.(themeTag|powerTags\.\d+))?$/,
+			) ?? [];
+		if (!field) return;
+		const entries = cloneCollection(document.system[field]);
+		if (!entries) return;
+		let tags = entries;
+		let position = Number(index);
+		if (field === "themes") {
+			const title = nested === "themeTag";
+			const theme = tagId
+				? entries.find((entry) =>
+						title
+							? entry.themeTag?.id === tagId
+							: entry.powerTags?.some((tag) => tag.id === tagId),
+					)
+				: entries[position];
+			if (!theme || !nested) return;
+			decision.sourceName = theme.themeTag?.name || theme.name || "";
+			tags = title ? theme.themeTag : theme.powerTags;
+			position = Number(nested.split(".")[1]);
 		}
-		if (!foundry.utils.getProperty(document._source, path)) return;
-		if (decision.action === "expire") {
-			if (decision.archive)
-				await this.#archiveTag(
-					actor,
-					foundry.utils.deepClone(
-						foundry.utils.getProperty(document._source, path),
-					),
-				);
-			const indexed = path.match(/^(.*)\.(\d+)$/);
-			if (indexed) {
-				await this.#removeTagPath(document, path);
-			} else {
-				await this.#updateTagPath(document, path, { isScratched: true });
-			}
-		} else if (decision.action === "restore") {
-			await this.#updateTagPath(document, path, { isScratched: false });
-		}
+		if (Array.isArray(tags) && tagId)
+			position = tags.findIndex((entry) => entry.id === tagId);
+		const tag = Array.isArray(tags) ? tags[position] : tags;
+		if (!tag || (tagId && tag.id !== tagId)) return;
+		if (kind === "item") decision.sourceName = document.name || "";
+		if (field === "backpackTags") decision.sourceName = t("Litm.camp.bag");
+		if (decision.action === "expire" && Array.isArray(tags)) {
+			if (decision.archive) await this.#archiveTag(actor, tag);
+			tags.splice(position, 1);
+		} else tag.isScratched = decision.action === "expire";
+		await document.update(
+			{ [`system.${field}`]: entries },
+			{ validate: false },
+		);
+		return true;
 	}
 
 	/** Add a removed story tag to the Hero's existing Backpack archive. */
 	static async #archiveTag(actor, tag) {
 		if (!tag?.name) return;
-		const archive = foundry.utils.deepClone(actor.system.backpackArchive ?? []);
+		const archive = cloneCollection(actor.system.backpackArchive ?? []);
 		archive.push({
 			id: foundry.utils.randomID(),
 			name: tag.name,
@@ -2173,56 +2577,6 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			{ "system.backpackArchive": archive },
 			{ validate: false },
 		);
-	}
-
-	static async #removeTagPath(document, path) {
-		const arrayPath = path.match(/^(system\.[^.]+)\.(\d+)(?:\.(.*))?$/);
-		if (!arrayPath) return;
-		const [, parentPath, index, nestedPath = ""] = arrayPath;
-		const entries = foundry.utils.deepClone(
-			foundry.utils.getProperty(document._source, parentPath) ?? [],
-		);
-		const targetPath = nestedPath ? `${index}.${nestedPath}` : index;
-		const separator = targetPath.lastIndexOf(".");
-		const collectionPath = separator >= 0 ? targetPath.slice(0, separator) : "";
-		const targetIndex = Number(
-			separator >= 0 ? targetPath.slice(separator + 1) : targetPath,
-		);
-		const collection = collectionPath
-			? foundry.utils.getProperty(entries, collectionPath)
-			: entries;
-		if (
-			!Array.isArray(collection) ||
-			!Number.isInteger(targetIndex) ||
-			targetIndex < 0 ||
-			targetIndex >= collection.length
-		)
-			return;
-		collection.splice(targetIndex, 1);
-		await document.update({ [parentPath]: entries }, { validate: false });
-	}
-
-	static async #updateTagPath(document, path, changes) {
-		const arrayPath = path.match(/^(system\.[^.]+)\.(\d+)(?:\.(.*))?$/);
-		if (!arrayPath) {
-			const update = Object.fromEntries(
-				Object.entries(changes).map(([field, value]) => [
-					`${path}.${field}`,
-					value,
-				]),
-			);
-			await document.update(update, { validate: false });
-			return;
-		}
-		const [, parentPath, index, nestedPath = ""] = arrayPath;
-		const entries = foundry.utils.deepClone(
-			foundry.utils.getProperty(document._source, parentPath) ?? [],
-		);
-		const targetPath = nestedPath ? `${index}.${nestedPath}` : index;
-		const target = foundry.utils.getProperty(entries, targetPath);
-		if (!target) return;
-		Object.assign(target, changes);
-		await document.update({ [parentPath]: entries }, { validate: false });
 	}
 
 	static async #applyQuality(session, actorId = null) {
@@ -2241,7 +2595,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 						(tag) => tag.id === hero.quality.tagId,
 					);
 					if (index >= 0) {
-						const powerTags = foundry.utils.deepClone(
+						const powerTags = cloneCollection(
 							fellowship.system.powerTags ?? [],
 						);
 						powerTags[index].isScratched = false;
@@ -2253,7 +2607,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				}
 			} else if (hero.quality.type === "relationship") {
 				const actor = game.actors.get(hero.actorId);
-				if (!actor) continue;
+				if (!actor) throw new Error("Missing Camp actor");
 				const relationships = cloneCollection(actor.system.relationships ?? []);
 				const fellowActorId = hero.quality.relationshipActorId;
 				if (
@@ -2265,6 +2619,10 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				const relationship = relationships.find(
 					(entry) => entry.fellowActorId === fellowActorId,
 				);
+				hero.quality.relationshipName ||=
+					relationship?.name || t("Litm.tags.relationship");
+				hero.quality.fellowName = game.actors.get(fellowActorId)?.name ?? "";
+				hero.quality.created = !relationship;
 				if (relationship) {
 					relationship.name =
 						hero.quality.relationshipName || relationship.name;
@@ -2286,16 +2644,7 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	}
 
 	async #finishCamp() {
-		const hasUnconfirmedChoices = Object.values(this.session.heroes).some(
-			(hero) => !hero.quality?.submitted,
-		);
-		if (hasUnconfirmedChoices) {
-			const proceed = await DialogV2.confirm({
-				window: { title: t("Litm.camp.incomplete-phase") },
-				content: `<p>${t("Litm.camp.incomplete-phase-warning")}</p>`,
-			});
-			if (!proceed) return;
-		}
+		if (!(await this.#confirmIncomplete(this.session))) return;
 		const confirmed = await DialogV2.confirm({
 			window: { title: t("Litm.camp.finish") },
 			content: `<p>${t("Litm.camp.finish-warning")}</p>`,
@@ -2305,9 +2654,11 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		await CampDialog.#applyDecisionSet(session, "preparation", "after");
 		const fellowship = game.items.get(session.fellowshipId);
 		for (const hero of Object.values(session.heroes)) {
+			// The history uses decisions only. Do not publish unselected inventory.
+			for (const activity of hero.activities) delete activity.restSnapshot;
 			hero.actorName = game.actors.get(hero.actorId)?.name || "";
 			if (hero.quality?.type === "tag" && hero.quality.tagId) {
-				hero.quality.tagName =
+				hero.quality.tagName ||=
 					[
 						fellowship?.system?.themeTag,
 						...(fellowship?.system?.powerTags ?? []),
@@ -2317,14 +2668,71 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 		const summary = Object.values(session.heroes)
 			.map((hero) => {
 				const actor = game.actors.get(hero.actorId);
-				const labels = hero.activities.map((activity) =>
-					activity.submitted &&
-					activity.type &&
-					activity.type !== "skip-activity"
-						? t(`Litm.camp.${activity.type}`)
-						: t("Litm.camp.skip-activity"),
+				const labels = hero.activities
+					.slice(0, session.thirdEnabled === false ? 2 : 3)
+					.map((activity) => {
+						if (!activity?.submitted || !activity.type)
+							return t("Litm.camp.skip-activity");
+						const name = t(`Litm.camp.${activity.type}`);
+						if (activity.type === "rest") {
+							const changes = Object.values(activity.choices ?? {}).filter(
+								(entry) => entry.applied,
+							);
+							const counts = ["restore", "expire", "status"].flatMap(
+								(action) => {
+									const count = changes.filter(
+										(entry) => entry.action === action,
+									).length;
+									return count
+										? [`${t(`Litm.camp.count-${action}`)} ${count}`]
+										: [];
+								},
+							);
+							return counts.length ? `${name} (${counts.join(", ")})` : name;
+						}
+						if (activity.type === "reflect")
+							return `${name} · ${t(activity.result?.benefit === "improvement" ? "Litm.camp.history-improvement" : "Litm.camp.history-experience")}`;
+						if (activity.type === "camp-action")
+							return [name, CampDialog.#powerSummary(activity.result)]
+								.filter(Boolean)
+								.join(" · ");
+						return name;
+					});
+				const stages = labels.map((label, index) => {
+					const heading = t("Litm.camp.activity-n").replace(
+						"{number}",
+						index + 1,
+					);
+					return [heading, label];
+				});
+				const quality = !hero.quality?.submitted
+					? "skip-activity"
+					: hero.quality.type === "tag"
+						? "history-fellowship-tag"
+						: hero.quality.created
+							? "created"
+							: "history-relationship";
+				const preparation = Object.values(
+					session.preparation?.[hero.actorId] ?? {},
 				);
-				return `<li><strong>${foundry.utils.escapeHTML(actor?.name ?? "")}</strong>: ${labels.map((label) => foundry.utils.escapeHTML(label)).join(" · ")}</li>`;
+				const removed = preparation.filter(
+					(decision) => decision.applied && decision.action === "expire",
+				).length;
+				stages.unshift([
+					t("Litm.camp.setup"),
+					removed
+						? `${t("Litm.camp.count-expire")} ${removed}`
+						: t("Litm.camp.history-no-changes"),
+				]);
+				stages.push([t("Litm.camp.quality-time"), t(`Litm.camp.${quality}`)]);
+				const escapeText = foundry.utils.escapeHTML;
+				const rows = stages
+					.map(
+						([heading, label]) =>
+							`<div>${escapeText(heading)}: ${escapeText(label)}</div>`,
+					)
+					.join("");
+				return `<li><strong>${escapeText(actor?.name ?? "")}</strong>${rows}</li>`;
 			})
 			.join("");
 		await CONFIG.ChatMessage.documentClass.create({

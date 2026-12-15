@@ -43,12 +43,10 @@
 	{{#if isGmDialog}}
 	{{!-- GM actor tabs --}}
 	<nav class="litm--roll-actor-tabs">
-		{{#unless isCamp}}
 		<button type="button" class="litm--roll-actor-tab {{#if gmGroup}}active{{/if}}" data-tab="group" data-tooltip="{{fellowshipItem.name}}">
 			{{#if fellowshipItem.img}}<img class="litm--roll-actor-tab-img" src="{{fellowshipItem.img}}" alt="" />{{/if}}
 			<span>{{localize "Litm.ui.roll-group"}}</span>
 		</button>
-		{{/unless}}
 		{{#each actorTabs}}
 		<button type="button" class="litm--roll-actor-tab {{#if (and (not ../gmGroup) (eq id ../actorId))}}active{{/if}}" data-actor-tab="{{id}}">
 			{{#if img}}<img class="litm--roll-actor-tab-img" src="{{img}}" alt="" />{{/if}}
@@ -59,16 +57,18 @@
 	{{/if}}
 
 	{{!-- Subtabs (always visible) --}}
-	{{#unless isCamp}}
 	{{#unless gmGroup}}
 	<nav class="litm--roll-subtabs">
+		{{#if hasCamp}}
+		<button type="button" class="litm--roll-tab {{#if isCamp}}active{{/if}}" data-tab="camp">{{localize "Litm.camp.duration-camp"}}</button>
+		{{/if}}
 		{{#if playerGroup}}
 		<button type="button" class="litm--roll-tab {{#if (eq currentTab 'group')}}active{{/if}}"
 			data-tab="group">{{localize "Litm.ui.roll-group"}}</button>
 		{{/if}}
 		<button type="button" class="litm--roll-tab {{#if (and (eq currentTab 'quick') (not subtab))}}active{{/if}}"
 			data-tab="quick">{{localize "Litm.ui.roll-quick"}}</button>
-		<button type="button" class="litm--roll-tab {{#if (and (eq currentTab 'detailed') (not subtab))}}active{{/if}}"
+		<button type="button" class="litm--roll-tab {{#if (and (eq currentTab 'detailed') (not subtab) (not isCamp))}}active{{/if}}"
 			data-tab="detailed">{{localize "Litm.ui.roll-tracked"}}</button>
 		<button type="button" class="litm--roll-tab {{#if (eq subtab 'reaction')}}active{{/if}}"
 			data-tab="detailed" data-subtab="reaction">{{localize "Litm.ui.subtab-reaction"}}</button>
@@ -76,9 +76,6 @@
 		<button type="button" class="litm--roll-tab {{#if (eq subtab 'sacrifice')}}active{{/if}}"
 			data-tab="quick" data-subtab="sacrifice">{{localize "Litm.ui.subtab-sacrifice"}}</button>
 	</nav>
-	{{/unless}}
-	{{else}}
-	<div class="litm--roll-subtabs litm--roll-camp-banner"><i class="fas fa-campground"></i> {{localize "Litm.camp.roll-label"}}</div>
 	{{/unless}}
 
 	{{#*inline 'rollColumnHero'}}
@@ -285,6 +282,7 @@
 			{{/if}}
 		</div>
 
+		<div class="litm--roll-splitter" role="separator" aria-orientation="horizontal" aria-label="{{localize 'Litm.ui.resize-selected-tags'}}" data-tooltip="{{localize 'Litm.ui.resize-selected-tags'}}"></div>
 		<nav class="litm--roll-source-tabs">
 			{{#unless isGM}}
 			<button type="button" class="litm--roll-tab {{#if (eq sourceTab 'hero')}}active{{/if}}" data-source-tab="hero">{{localize "Litm.other.hero"}}</button>
@@ -352,6 +350,7 @@
 		{{/if}}
 	</div>
 
+	<div class="litm--roll-splitter" role="separator" aria-orientation="horizontal" aria-label="{{localize 'Litm.ui.resize-selected-tags'}}" data-tooltip="{{localize 'Litm.ui.resize-selected-tags'}}"></div>
 	<nav class="litm--roll-source-tabs">
 		<button type="button" class="litm--roll-tab {{#if (eq sourceTab 'hero')}}active{{/if}}" data-source-tab="hero">{{localize "Litm.other.hero"}}</button>
 		<button type="button" class="litm--roll-tab {{#if (eq sourceTab 'fellowship')}}active{{/if}}" data-source-tab="fellowship">{{localize "Litm.other.fellowship"}}</button>
@@ -522,6 +521,11 @@
 			</button>
 			{{else}}
 			<input type="hidden" name="tradeMode" value="{{tradeMode}}" />
+			{{#if cancelGroupRequestId}}
+			<button type="button" class="litm--roll-submit" data-click="cancel-group-roll" data-request-id="{{cancelGroupRequestId}}">
+				<i class="fas fa-ban"></i><span>{{localize "Litm.ui.cancel-group-request"}}</span>
+			</button>
+			{{/if}}
 			{{#if rollApproved}}
 			<div class="litm--roll-submit litm--roll-approval-status">
 				<i class="fas fa-circle-check"></i><span>{{localize "Litm.ui.roll-approved"}}</span>
@@ -532,7 +536,7 @@
 				<span>{{localize (ifThen isGM (ifThen requestRoll "Litm.ui.request-roll" "Litm.ui.approve-roll") "Litm.ui.send-to-narrator")}}</span>
 			</button>
 			{{/if}}
-			<button type="button" class="litm--roll-submit litm--roll-button {{#if rollApproved}}approved{{/if}}" data-click="roll"
+			<button type="button" class="litm--roll-submit litm--roll-button {{#if rollApproved}}approved{{/if}}" data-click="roll" {{#if isCamp}}data-camp-roll="true"{{/if}}
 				{{#if rollBlocked}}disabled{{/if}}>
 				<i class="fas fa-dice"></i>
 				<span>{{localize "Litm.ui.roll"}}</span>

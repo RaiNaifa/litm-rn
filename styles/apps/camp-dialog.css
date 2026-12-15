@@ -512,6 +512,11 @@
 	background: var(--litm-color-tag-status-bg);
 }
 .litm--camp-tag-inner {
+	& .litm--camp-power-icon {
+		flex: 0 0 16px;
+		height: 16px;
+		background: url("../../assets/media/icons/weakness-marker-litm_inactive.svg") center / contain no-repeat;
+	}
 	display: flex;
 	align-items: center;
 	gap: var(--litm-space-1);
@@ -938,6 +943,11 @@
 	color: var(--litm-roll-highlight-border);
 }
 .litm--camp-activity-card {
+	& .litm--camp-inputs:disabled {
+		& button.active {
+			opacity: 1;
+		}
+	}
 	align-self: start;
 	flex: none !important;
 	height: fit-content !important;
@@ -997,7 +1007,62 @@
 	text-align: center;
 	text-wrap: balance;
 }
+@keyframes litm-camp-awaiting-row {
+	0%, 100% {
+		color: var(--litm-color-text-secondary);
+		text-shadow: none;
+	}
+	50% {
+		color: #ffbf35;
+		text-shadow: 0 0 5px rgb(255 184 45 / 60%);
+	}
+}
+@keyframes litm-camp-awaiting {
+	0%, 100% {
+		text-shadow: 0 0 0 transparent;
+	}
+	50% {
+		color: color-mix(in srgb, currentColor 50%, #efb64d);
+		text-shadow: 0 0 6px rgb(239 182 77 / 55%);
+	}
+}
+.litm--camp-panel {
+	& .litm--camp-inputs {
+		display: contents;
+	}
+}
+.litm--camp-activity-summary {
+	& .litm--camp-activity-state.awaiting {
+		& i {
+			color: inherit;
+			text-shadow: inherit;
+		}
+		@media (prefers-reduced-motion: no-preference) {
+			animation: litm-camp-awaiting-row 2s ease-in-out infinite;
+		}
+	}
+}
 .litm--camp-activity-detail {
+	& .litm--camp-decision {
+		display: grid;
+		justify-content: center;
+		gap: var(--litm-space-2);
+		margin-bottom: var(--litm-space-3);
+		text-align: center;
+		& .litm--camp-unlock-choice {
+			margin: 0;
+		}
+		& button.primary > span,
+		& [role="status"] {
+			& i {
+				color: inherit;
+				text-shadow: inherit;
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				animation: litm-camp-awaiting 2s ease-in-out infinite;
+			}
+		}
+	}
 	margin-top: var(--litm-space-2);
 	padding: var(--litm-space-3);
 	border-top: 1px solid var(--litm-color-muted-bg);
@@ -1154,7 +1219,6 @@
 	color: var(--litm-color-text-accent-brick);
 }
 .litm--camp-review.confirmed .litm--camp-resource-group,
-.litm--camp-activity-card.confirmed > :not(header),
 .litm--camp-quality .litm--camp-panel.confirmed > * {
 	opacity: 0.48;
 }
@@ -1262,6 +1326,13 @@
 .litm--camp-chat h3 {
 	color: var(--litm-color-text-accent-brick);
 }
+.litm--camp-history {
+	max-block-size: 65vh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-gutter: stable;
+	padding-inline-end: var(--litm-space-2);
+}
 .litm--camp-history-tabs {
 	display: flex;
 	flex-wrap: wrap;
@@ -1289,20 +1360,8 @@
 .litm--camp-history-page ul {
 	margin-top: 0;
 }
-.litm--roll-camp-banner,
 .litm--roll-camp-bonus {
 	color: var(--litm-roll-highlight-border);
-}
-.litm--roll-camp-banner {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--litm-space-2);
-	padding: var(--litm-space-2);
-	font-family: var(--litm-font-sc);
-	text-transform: uppercase;
-}
-.litm--roll-camp-bonus {
 	padding: var(--litm-space-1) var(--litm-space-2);
 	background: color-mix(in srgb, var(--litm-roll-highlight-bg) 14%, transparent);
 	font-family: var(--litm-font-primary);

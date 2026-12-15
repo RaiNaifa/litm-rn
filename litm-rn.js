@@ -77,6 +77,7 @@ import { SharedStorage } from "./scripts/system/shared-storage.js";
 import { Sockets } from "./scripts/system/sockets.js";
 import { ThemeAdvancement } from "./scripts/system/theme-advancement.js";
 import { ThemeSources } from "./scripts/system/theme-sources.js";
+import { getFellowshipActors } from "./scripts/utils.js";
 
 // Register Custom Elements
 ToggledInput.Register();
@@ -226,26 +227,25 @@ Hooks.once("init", () => {
 		},
 
 		/** Clear all participant and GM selections for a fellowship group roll. */
-		resetGroupRollSelections(fellowshipId, { dispatch = true } = {}) {
+		resetGroupRollSelections(
+			fellowshipId,
+			{ dispatch = true, requestId = null } = {},
+		) {
 			if (!fellowshipId) return;
-			LitmRollDialog.finishGroupRoll(fellowshipId);
-			const actorIds = game.actors
-				.filter(
-					(actor) =>
-						actor.type === "character" &&
-						actor.system?.fellowshipId === fellowshipId,
-				)
-				.map((actor) => actor.id);
+			if (!LitmRollDialog.finishGroupRoll(fellowshipId, requestId)) return;
+			const actorIds = requestId
+				? getFellowshipActors(fellowshipId)
+						.filter((actor) => actor.type === "character")
+						.map((actor) => actor.id)
+				: [];
 			let actorChanged = false;
 			for (const actorId of actorIds)
-				actorChanged =
-					this.rollSelection.delete(
-						LitmRollDialog.groupSelectionKey(fellowshipId, actorId),
-					) || actorChanged;
+				actorChanged = this.rollSelection.delete(actorId) || actorChanged;
 			const gmChanged = this.gmRollSelection.delete(fellowshipId);
 			if (actorChanged) this._persistRollSelections();
 			if (gmChanged) this._persistGmRollSelections();
-			if (dispatch) Sockets.dispatch("resetGroupRoll", { fellowshipId });
+			if (dispatch)
+				Sockets.dispatch("resetGroupRoll", { fellowshipId, requestId });
 			if (actorChanged || gmChanged) {
 				Hooks.callAll("litmRollSelectionUpdated", {
 					scope: "all",
@@ -794,6 +794,8 @@ Hooks.once("init", () => {
 			try {
 				const saved = game.settings.get("litm-rn", "rollSelections") || {};
 				for (const [actorId, refObj] of Object.entries(saved)) {
+					// Legacy group-only drafts must not appear as additional heroes.
+					if (actorId.startsWith("group:")) continue;
 					const refMap = new Map();
 					for (const [ref, tagObj] of Object.entries(refObj)) {
 						refMap.set(ref, new Map(Object.entries(tagObj)));

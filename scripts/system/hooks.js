@@ -707,7 +707,7 @@ export class LitmHooks {
 						roll.options.isGroup === true ||
 						Array.isArray(roll.options.participants);
 					const messageLabel = isGroup
-						? `${t("Litm.ui.roll-group")} (${rollTypeLabel})`
+						? t("Litm.ui.roll-group")
 						: rollTypeLabel;
 					roll.options.type = type;
 					roll.options.rollTypeLabel = messageLabel;

@@ -1,3 +1,4 @@
+import { createDragSession } from "./drag-session.js";
 import { writeTagDragData } from "./tag-drag-data.js";
 import { cloneCollection } from "../data/keyed-collections.js";
 
@@ -13,7 +14,10 @@ export function bindBackpackSorting(root, actor, signal) {
 		if (marker) delete marker.dataset.bagInsert;
 		marker = null;
 	};
-	signal?.addEventListener("abort", clearMarker, { once: true });
+	const drag = createDragSession(signal, () => {
+		source = null;
+		clearMarker();
+	});
 	root.addEventListener("dragleave", (event) => {
 		if (marker && !marker.contains(event.relatedTarget)) clearMarker();
 	}, { signal });
@@ -22,7 +26,8 @@ export function bindBackpackSorting(root, actor, signal) {
 		row.addEventListener("dragstart", (event) => {
 			const { bagSort: field, id } = row.dataset;
 			const record = field === "story" ? actor.items.get(id) : actor.system[field]?.find(tag => tag.id === id);
-			if (!record || event.target.isContentEditable) return;
+			if (!record || event.target.isContentEditable || event.defaultPrevented) return;
+			drag.start(event);
 			source = row;
 			if (field === "story") {
 				event.dataTransfer.setData("text/plain", JSON.stringify({ type: "Item", uuid: record.uuid }));
@@ -31,10 +36,10 @@ export function bindBackpackSorting(root, actor, signal) {
 				writeTagDragData(event, record, { sourceActorUuid: actor.uuid, sourceTagId: id });
 			}
 		}, { signal });
-		row.addEventListener("dragend", () => { source = null; clearMarker(); }, { signal });
+		row.addEventListener("dragend", drag.clear, { signal });
 	}
 	const handle = async (event) => {
-		if (!source) return;
+		if (!source || !drag.matches(event)) return;
 		event.preventDefault();
 		event.stopImmediatePropagation();
 		const target = event.target.closest(selector);
@@ -55,8 +60,7 @@ export function bindBackpackSorting(root, actor, signal) {
 			target.dataset.bagInsert = before ? "before" : "after";
 			return;
 		}
-		clearMarker();
-		source = null;
+		drag.clear();
 		if (field === "story") {
 			const item = actor.items.get(id);
 			const other = actor.items.get(target.dataset.id);

@@ -442,12 +442,13 @@ export class Sockets {
 					(member) => member.type === "character",
 				);
 				if (!members.some((member) => member.id === actor.id)) return;
-				for (const member of members) {
-					const key = game.litm.LitmRollDialog.groupSelectionKey(
-						data.fellowshipId,
-						member.id,
-					);
-					includeSelection(game.litm.rollSelection.get(key));
+				if (data.groupRequestId) {
+					const request = game.items
+						.get(data.fellowshipId)
+						?.getFlag("litm-rn", "groupRollRequest");
+					if (request?.id !== data.groupRequestId) return;
+					for (const member of members)
+						includeSelection(game.litm.rollSelection.get(member.id));
 				}
 				includeSelection(game.litm.gmRollSelection.get(data.fellowshipId));
 			} else {
@@ -550,9 +551,34 @@ export class Sockets {
 	}
 
 	static #registerGroupResetListener() {
-		Sockets.on("resetGroupRoll", ({ data: { fellowshipId } }) => {
-			game.litm?.resetGroupRollSelections?.(fellowshipId, { dispatch: false });
+		Sockets.on("cancelGroupRoll", ({ data, senderId }) => {
+			if (!game.users.get(senderId)?.isGM || !data.requestId) return;
+			game.litm.LitmRollDialog.finishGroupRoll(
+				data.fellowshipId,
+				data.requestId,
+				{ cancelled: true },
+			);
 		});
+		Sockets.on(
+			"resetGroupRoll",
+			({ data: { fellowshipId, requestId }, senderId }) => {
+				if (requestId) {
+					const completed = game.messages.some((message) =>
+						message.rolls?.some(
+							({ options }) =>
+								options?.isGroup &&
+								options.fellowshipId === fellowshipId &&
+								options.groupRequestId === requestId,
+						),
+					);
+					if (!completed) return;
+				} else if (!game.users.get(senderId)?.isGM) return;
+				game.litm?.resetGroupRollSelections?.(fellowshipId, {
+					dispatch: false,
+					requestId,
+				});
+			},
+		);
 	}
 
 	static #registerRollUpdateListener() {
@@ -571,6 +597,7 @@ export class Sockets {
 			if (!game.user.isGM) return;
 			const actor = game.actors.get(data.actorId);
 			if (!actor) return;
+			if (data.camp && !this.#currentCampRoll(data)) return;
 			this.#showRollApprovalRequest(actor, { ...data, userId: senderId });
 		});
 
@@ -583,7 +610,12 @@ export class Sockets {
 				game.litm.LitmRollDialog.receiveGroupRequest(data);
 		});
 
-		Sockets.on("approveRoll", ({ data }) => {
+		Sockets.on("approveRoll", ({ data, senderId }) => {
+			if (
+				data.camp &&
+				(!game.users.get(senderId)?.isGM || !this.#currentCampRoll(data))
+			)
+				return;
 			const actor = game.actors.get(data.actorId);
 			if (!actor || (!game.user.isGM && !actor.isOwner)) return;
 			const update = {
@@ -655,6 +687,15 @@ export class Sockets {
 		});
 	}
 
+	static #currentCampRoll(data) {
+		const current = game.litm.CampDialog.rollContext(data.actorId);
+		return (
+			current &&
+			current.sessionId === data.camp.sessionId &&
+			current.phaseIndex === data.camp.phaseIndex
+		);
+	}
+
 	/** Show a compact roll-review request to this Narrator. */
 	static #showRollApprovalRequest(actor, data) {
 		let container = document.querySelector("#litm-roll-approval-requests");
@@ -682,6 +723,11 @@ export class Sockets {
 		open.innerHTML = '<i class="fas fa-envelope-open"></i>';
 		open.dataset.tooltip = "Litm.ui.open-roll-approval-request";
 		open.addEventListener("click", () => {
+			if (data.camp && !this.#currentCampRoll(data)) {
+				card.remove();
+				ui.notifications.warn(game.i18n.localize("Litm.camp.unavailable"));
+				return;
+			}
 			const dialog = game.litm.LitmRollDialog.openForGm(actor.id, {
 				camp: data.camp ?? null,
 				type: data.type ?? null,

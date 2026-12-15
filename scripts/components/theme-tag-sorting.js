@@ -1,3 +1,4 @@
+import { createDragSession } from "./drag-session.js";
 import { cloneCollection } from "../data/keyed-collections.js";
 import { writeTagDragData } from "./tag-drag-data.js";
 
@@ -10,7 +11,10 @@ export function bindThemeTagSorting(root, actor, signal) {
 		if (marker) delete marker.dataset.bagInsert;
 		marker = null;
 	};
-	signal.addEventListener("abort", clearMarker, { once: true });
+	const drag = createDragSession(signal, () => {
+		source = null;
+		clearMarker();
+	});
 	for (const row of root.querySelectorAll("[data-theme-tag-sort]")) {
 		const card = row.closest(".litm--backpack-story-item, .litm--character-theme, [data-hud-theme], [data-hud-story]");
 		if (!card) continue;
@@ -19,7 +23,7 @@ export function bindThemeTagSorting(root, actor, signal) {
 		const field = row.dataset.themeTagSort;
 		row.draggable = true;
 		row.addEventListener("dragstart", event => {
-			source = { card, field, id: row.dataset.id };
+			if (event.defaultPrevented) return;
 			if (story) {
 				const item = actor.items.get(themeId);
 				const tag = item?.system[field]?.find(entry => entry.id === row.dataset.id);
@@ -35,13 +39,15 @@ export function bindThemeTagSorting(root, actor, signal) {
 				if (!tag) return;
 				writeTagDragData(event, { name: tag.name, type: field === "weaknessTags" ? "weaknessTag" : "tag" }, { sourceActorUuid: actor.uuid });
 			}
+			drag.start(event);
+			source = { card, field, id: row.dataset.id };
 		}, { signal });
-		row.addEventListener("dragend", () => { source = null; clearMarker(); }, { signal });
+		row.addEventListener("dragend", drag.clear, { signal });
 		row.addEventListener("dragleave", event => {
 			if (marker === row && !row.contains(event.relatedTarget)) clearMarker();
 		}, { signal });
 		const handle = async event => {
-			if (source?.card !== card || source.field !== field || source.id === row.dataset.id) return;
+			if (!drag.matches(event) || source?.card !== card || source.field !== field || source.id === row.dataset.id) return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			const rect = row.getBoundingClientRect();
@@ -56,8 +62,7 @@ export function bindThemeTagSorting(root, actor, signal) {
 				return;
 			}
 			const id = source.id;
-			source = null;
-			clearMarker();
+			drag.clear();
 			const item = story ? actor.items.get(themeId) : null;
 			const themes = story ? null : cloneCollection(actor.system.themes);
 			const theme = themes?.find(entry => entry.id === themeId);

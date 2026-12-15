@@ -1,3 +1,4 @@
+import { createDragSession } from "../components/drag-session.js";
 import { ReferenceHandbook } from "./reference-handbook.js";
 
 const tabs = {
@@ -238,6 +239,9 @@ function createRibbon(host, manager) {
 	let currentKey;
 	let pinnedKey;
 	let draggedStatus;
+	const statusDrag = createDragSession(events.signal, () => {
+		draggedStatus = null;
+	});
 	let leaveTimer;
 	function markPinnedAnchor() {
 		for (const anchor of body.querySelectorAll("[data-ribbon-key]")) {
@@ -418,7 +422,7 @@ function createRibbon(host, manager) {
 			highlighted = null;
 		}
 		if (event.type === "dragend") {
-			draggedStatus = null;
+			statusDrag.clear();
 			event.target
 				.closest("[data-tag-id]")
 				?.classList.remove("litm--tm-dragging");
@@ -442,6 +446,7 @@ function createRibbon(host, manager) {
 			const limit = row?.closest(".litm--ribbon-card[data-limit-id]");
 			if (limit) {
 				event.dataTransfer.effectAllowed = "copyMove";
+				statusDrag.start(event);
 				draggedStatus = {
 					ref: row.dataset.ref,
 					id: row.dataset.tagId,
@@ -466,7 +471,7 @@ function createRibbon(host, manager) {
 		document.addEventListener(
 			type,
 			(event) => {
-				if (!draggedStatus || popup.contains(event.target)) return;
+				if (!draggedStatus || !statusDrag.matches(event) || popup.contains(event.target)) return;
 				const { left, right, top, bottom } = popup.getBoundingClientRect();
 				if (
 					event.clientX >= left &&
@@ -480,7 +485,7 @@ function createRibbon(host, manager) {
 				event.dataTransfer.dropEffect = "move";
 				if (type === "drop") {
 					const { ref, limitId, id } = draggedStatus;
-					draggedStatus = null;
+					statusDrag.clear();
 					manager.detachRibbonStatus(ref, limitId, id);
 					scheduleClose();
 				}
