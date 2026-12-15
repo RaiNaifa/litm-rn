@@ -919,16 +919,21 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				return { state: "negative", states: ",negative" };
 			case "crispy":
 			case "hero":
-				return { state: "positive", states: ",negative,positive" };
+				return {
+					state: game.user.isGM ? "negative" : "positive",
+					states: ",negative,positive",
+				};
 			case "status":
 			case "might":
 				return {
-					state: isHindering ? "negative" : "positive",
+					state: game.user.isGM || isHindering ? "negative" : "positive",
 					states: ",negative,positive",
 				};
 			default:
 				return {
-					state: isHindering ? "negative" : toBurn ? "burned" : "positive",
+					state: isHindering || (game.user.isGM && !toBurn)
+						? "negative"
+						: toBurn ? "burned" : "positive",
 					states: stripBurned(",negative,positive,burned"),
 				};
 		}

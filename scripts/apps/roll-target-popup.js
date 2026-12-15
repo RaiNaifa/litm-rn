@@ -19,7 +19,7 @@ export class RollTargetPopup {
 	/** @type {HTMLElement|null} */
 	static #popup = null;
 	static #resolve = null;
-	static #state = "positive";
+	static #state = "negative";
 	static #listeners = null;
 
 	static #setStateButton(button, state) {
@@ -44,6 +44,11 @@ export class RollTargetPopup {
 		)
 			return "positive";
 		return null;
+	}
+
+	/** Default direction for a Narrator selecting a tag on a character sheet. */
+	static gmState(type) {
+		return this.#fixedState(type) ?? "negative";
 	}
 
 	/** Choose the sign of a player tag outside the roll dialog. */
@@ -325,6 +330,6 @@ export class RollTargetPopup {
 			this.#resolve(null);
 			this.#resolve = null;
 		}
-		this.#state = "positive";
+		this.#state = "negative";
 	}
 }

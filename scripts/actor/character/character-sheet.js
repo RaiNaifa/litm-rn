@@ -3228,10 +3228,6 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		if (!tag) {
 			return;
 		}
-		const isWeakness =
-			tag.isHindering ||
-			tag.type === "weaknessTag" ||
-			tag.type === "weaknessStoryTag";
 		if (!selected && tag.isScratched) return;
 
 		if (selected) {
@@ -3243,9 +3239,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 					? "fellowship"
 					: this.actor.uuid;
 			const state = game.user.isGM
-				? isWeakness
-					? "negative"
-					: "positive"
+				? RollTargetPopup.gmState(tag.type)
 				: await RollTargetPopup.playerState(event, tag);
 			if (!state) return;
 			game.litm?.addTagToRoll?.(this.actor.id, ref, id, state);
