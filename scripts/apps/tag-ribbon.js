@@ -370,7 +370,7 @@ function createRibbon(host, manager) {
 		true,
 	);
 	function onSelect(event) {
-		if (event.target.isContentEditable) return;
+		if (event.target.isContentEditable || event.target.closest("litm-roll-direction")) return;
 		const target = event.target
 			.closest("[data-tag-id]")
 			?.querySelector(".litm--tm-tag-name[data-action]");
@@ -569,6 +569,7 @@ function createRibbon(host, manager) {
 				card.setAttribute("data-private-actor", "");
 			anchor.removeAttribute("data-tooltip");
 			for (const el of card.querySelectorAll("[data-tooltip]")) {
+				if (el.dataset.selected === "common" || el.closest("litm-roll-direction")) continue;
 				el.dataset.tooltipText = el.dataset.tooltip;
 				if (el.matches("button"))
 					el.setAttribute("aria-label", el.dataset.tooltipText);

@@ -27,11 +27,12 @@
 {{#*inline 'journeyEffect' effect source editingId}}
 	{{#if effect.flags.litm-rn.type}}
 	<li class="litm--tag-item litm--tm-tag-{{effect.flags.litm-rn.type}}{{#if (eq effect.flags.litm-rn.type 'might')}} litm--tm-might-val-{{#if (eq effect.flags.litm-rn.value 0)}}origin{{else if (eq effect.flags.litm-rn.value 6)}}greatness{{else}}adventure{{/if}}{{/if}}{{#if effect.flags.litm-rn.isPrivate}} litm--tm-private{{/if}}{{#if effect.flags.litm-rn.isHindering}} litm--tm-hindering{{/if}}{{#if effect.flags.litm-rn.isCrispy}} litm--tm-crispy{{/if}}{{#if (and @root.isGM (lookup @root.rollSelMap effect._id))}} litm--tag-roll-selected{{/if}}"
-		data-tag-id="{{effect._id}}" data-id="{{effect._id}}" data-ref="{{source}}"
+		{{#if (lookup @root.commonTags effect._id)}}data-selected="common" data-tooltip="{{effect.name}}<br><span class='litm--gm-key'></span> – {{localize 'Litm.ui.gm-choice'}}"{{else if (lookup @root.playerTags effect._id)}}data-selected{{/if}} {{#if (eq (lookup @root.playerTags effect._id) "burned")}}data-burned{{/if}} data-tag-id="{{effect._id}}" data-id="{{effect._id}}" data-ref="{{source}}"
 		{{#if @root.isEditable}}data-context-entity="{{effect.flags.litm-rn.type}}"{{/if}}>
 		<div class="litm--tm-tag-visual"><div class="litm--tm-tag-inner">
+			{{litmRollDirection @root.rollSource effect._id effect.flags.litm-rn.type effect.flags.litm-rn.isHindering}}
 			<div class="litm--tm-tag-name{{#unless (eq effect._id editingId)}} litm--tm-tag-name-display{{/unless}}"
-				{{#if (eq effect._id editingId)}}contenteditable="true"{{else if @root.isGM}}data-click="select"{{/if}}
+				{{#if (eq effect._id editingId)}}contenteditable="true"{{else if (ne effect.flags.litm-rn.type 'limit')}}data-click="select"{{/if}}
 				{{#if @root.isEditable}}{{#unless (eq effect._id editingId)}}draggable="true" data-drag-effect="{{effect._id}}"{{/unless}}{{/if}}
 				data-id="{{effect._id}}" data-ref="{{source}}" role="textbox" aria-multiline="false">
 				<span class="litm--tm-tag-text">{{effect.name}}</span>

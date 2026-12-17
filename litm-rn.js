@@ -20,6 +20,7 @@ import { LitmRoll } from "./scripts/apps/roll.js";
 import { TagManager } from "./scripts/apps/tag-manager.js";
 import { ThemeAdvancementApp } from "./scripts/apps/theme-advancement.js";
 import { ThemeBuilder } from "./scripts/apps/theme-builder.js";
+import { RollDirection } from "./scripts/components/roll-direction.js";
 import { SuperCheckbox } from "./scripts/components/super-checkbox.js";
 import { ToggledInput } from "./scripts/components/toggled-input.js";
 import { TagData } from "./scripts/data/abstract.js";
@@ -60,6 +61,12 @@ import { TropeSheet } from "./scripts/item/trope/trope-sheet.js";
 import { info, success } from "./scripts/logger.js";
 import { LitmDropPlugin } from "./scripts/prosemirror/litm-drop-plugin.js";
 import { registerTagFormatting } from "./scripts/prosemirror/litm-tag-formatting.js";
+import {
+	changeGroupTag,
+	cleanCommonTag,
+	commonState,
+	pruneConflicts,
+} from "./scripts/system/common-roll.js";
 import { LitmConfig } from "./scripts/system/config.js";
 import { EMBEDDED_ONLY } from "./scripts/system/constants.js";
 import { Enrichers } from "./scripts/system/enrichers.js";
@@ -82,6 +89,31 @@ import { getFellowshipActors } from "./scripts/utils.js";
 // Register Custom Elements
 ToggledInput.Register();
 SuperCheckbox.Register();
+
+/** Read client drafts keyed by document ID, source reference and tag ID. */
+function readRollDrafts(key) {
+	const drafts = new Map();
+	const saved = game.settings.get("litm-rn", key);
+	for (const [ownerId, sources] of Object.entries(saved ?? {})) {
+		if (
+			!/^[a-zA-Z0-9_-]+$/.test(ownerId) ||
+			!sources ||
+			typeof sources !== "object" ||
+			Array.isArray(sources)
+		)
+			continue;
+		const refs = new Map();
+		for (const [ref, tags] of Object.entries(sources)) {
+			if (!tags || typeof tags !== "object" || Array.isArray(tags)) continue;
+			const entries = Object.entries(tags).filter(([, state]) =>
+				["", "positive", "negative", "burned"].includes(state),
+			);
+			if (entries.length) refs.set(ref, new Map(entries));
+		}
+		if (refs.size) drafts.set(ownerId, refs);
+	}
+	return drafts;
+}
 
 // Init Hook
 Hooks.once("init", () => {
@@ -132,6 +164,10 @@ Hooks.once("init", () => {
 		rollSelection: new Map(), // Map<actorId, Map<ref, Map<tagId, string>>>
 		/** Map<userId, Map<ref, Map<tagId, string>>> — each GM's own tag selection for group rolls */
 		gmRollSelection: new Map(),
+		/** Ask the active GM to apply an authorized edit. */
+		requestCommonChange(data) {
+			Sockets.dispatch("editCommonRoll", data);
+		},
 		gmRollDialog: null,
 
 		/** Get the per-actor selection map, creating if needed */
@@ -150,7 +186,9 @@ Hooks.once("init", () => {
 
 		/** Add a tag to a character's roll selection */
 		addTagToRoll(actorId, ref, tagId, state = "positive") {
-			this.getRefMap(actorId, ref).set(tagId, state);
+			if (commonState(ref, tagId) !== undefined) return;
+			const tags = this.getRefMap(actorId, ref);
+			tags.set(tagId, state);
 			this._dispatchRollSelection(actorId);
 			this._finalizeRollSelectionChange({
 				scope: "actor",
@@ -182,8 +220,9 @@ Hooks.once("init", () => {
 			const refMap = this.rollSelection.get(actorId);
 			if (!refMap) return;
 			let changed = false;
-			for (const [, tagMap] of refMap)
-				changed = tagMap.delete(tagId) || changed;
+			for (const [ref, tagMap] of refMap)
+				if (commonState(ref, tagId) === undefined)
+					changed = tagMap.delete(tagId) || changed;
 			if (!changed) return;
 			this._dispatchRollSelection(actorId);
 			this._finalizeRollSelectionChange({
@@ -294,7 +333,10 @@ Hooks.once("init", () => {
 				if (tagMap.size === 0) continue;
 				selection[ref] = Object.fromEntries(tagMap);
 			}
-			Sockets.dispatch("syncRollSelection", { actorId, selection });
+			Sockets.dispatch("syncRollSelection", {
+				actorId,
+				selection,
+			});
 		},
 
 		/** Dispatch several actor selections in one socket message. */
@@ -307,7 +349,9 @@ Hooks.once("init", () => {
 				}
 				selections[actorId] = selection;
 			}
-			Sockets.dispatch("syncRollSelectionBatch", { selections });
+			Sockets.dispatch("syncRollSelectionBatch", {
+				selections,
+			});
 		},
 
 		/** Check if a tag is selected for a specific actor+ref */
@@ -341,6 +385,7 @@ Hooks.once("init", () => {
 
 		/** Replace a burned tag with a normal positive selection everywhere. */
 		normalizeBurnedTagSelections(tagId) {
+			void cleanCommonTag(tagId, true);
 			const changedActors = new Set();
 			for (const [actorId, refMap] of this.rollSelection) {
 				for (const [, tagMap] of refMap) {
@@ -673,8 +718,8 @@ Hooks.once("init", () => {
 
 		/** Add a tag to a GM's roll selection */
 		gmAddTagToRoll(userId, ref, tagId, state = "positive") {
-			this.getGmRefMap(userId, ref).set(tagId, state);
-			this._dispatchGmRollSelection(userId);
+			if (!changeGroupTag(userId, ref, tagId, state)) return;
+			this._dispatchGmRollSelection(userId, { ref, tagId, state });
 			this._finalizeRollSelectionChange({
 				scope: "gm",
 				ownerId: userId,
@@ -687,9 +732,8 @@ Hooks.once("init", () => {
 
 		/** Remove a tag from a GM's roll selection */
 		gmRemoveTagFromRoll(userId, ref, tagId) {
-			const tagMap = this.gmRollSelection.get(userId)?.get(ref);
-			if (!tagMap?.delete(tagId)) return;
-			this._dispatchGmRollSelection(userId);
+			if (!changeGroupTag(userId, ref, tagId, null)) return;
+			this._dispatchGmRollSelection(userId, { ref, tagId, state: null });
 			this._finalizeRollSelectionChange({
 				scope: "gm",
 				ownerId: userId,
@@ -702,6 +746,7 @@ Hooks.once("init", () => {
 
 		/** Remove a tag from ALL GM selections */
 		gmRemoveTagFromAllRolls(tagId) {
+			void cleanCommonTag(tagId);
 			const changedUsers = new Set();
 			for (const [userId, refMap] of this.gmRollSelection) {
 				for (const [, tagMap] of refMap) {
@@ -740,7 +785,11 @@ Hooks.once("init", () => {
 			return results;
 		},
 
-		_dispatchGmRollSelection(userId) {
+		_dispatchGmRollSelection(userId, edit) {
+			if (!game.user.isGM) {
+				if (edit) Sockets.dispatch("editGroupRoll", { userId, ...edit });
+				return;
+			}
 			const sel = this.gmRollSelection.get(userId);
 			if (!sel) return;
 			const selection = {};
@@ -748,7 +797,10 @@ Hooks.once("init", () => {
 				if (tagMap.size === 0) continue;
 				selection[ref] = Object.fromEntries(tagMap);
 			}
-			Sockets.dispatch("syncGmRollSelection", { userId, selection });
+			Sockets.dispatch("syncGmRollSelection", {
+				userId,
+				selection,
+			});
 		},
 
 		/** Dispatch several GM selections in one socket message. */
@@ -761,7 +813,9 @@ Hooks.once("init", () => {
 				}
 				selections[userId] = selection;
 			}
-			Sockets.dispatch("syncGmRollSelectionBatch", { selections });
+			Sockets.dispatch("syncGmRollSelectionBatch", {
+				selections,
+			});
 		},
 
 		_persistRollSelections() {
@@ -792,16 +846,9 @@ Hooks.once("init", () => {
 
 		_restoreRollSelections() {
 			try {
-				const saved = game.settings.get("litm-rn", "rollSelections") || {};
-				for (const [actorId, refObj] of Object.entries(saved)) {
-					// Legacy group-only drafts must not appear as additional heroes.
-					if (actorId.startsWith("group:")) continue;
-					const refMap = new Map();
-					for (const [ref, tagObj] of Object.entries(refObj)) {
-						refMap.set(ref, new Map(Object.entries(tagObj)));
-					}
-					if (refMap.size) this.rollSelection.set(actorId, refMap);
-				}
+				for (const [id, refs] of readRollDrafts("rollSelections"))
+					this.rollSelection.set(id, refs);
+				if (pruneConflicts()) this._persistRollSelections();
 			} catch (_) {
 				/* no-op */
 			}
@@ -809,14 +856,10 @@ Hooks.once("init", () => {
 
 		_restoreGmRollSelections() {
 			try {
-				const saved = game.settings.get("litm-rn", "gmRollSelections") || {};
-				for (const [userId, refObj] of Object.entries(saved)) {
-					const refMap = new Map();
-					for (const [ref, tagObj] of Object.entries(refObj)) {
-						refMap.set(ref, new Map(Object.entries(tagObj)));
-					}
-					if (refMap.size) this.gmRollSelection.set(userId, refMap);
-				}
+				for (const [id, refs] of readRollDrafts("gmRollSelections"))
+					this.gmRollSelection.set(id, refs);
+				if (pruneConflicts(this.gmRollSelection))
+					this._persistGmRollSelections();
 			} catch (_) {
 				/* no-op */
 			}
@@ -912,6 +955,7 @@ Hooks.once("init", () => {
 	game.litm.BackpackCard = BackpackCard;
 	game.litm.NotesCard = NotesCard;
 
+	RollDirection.register();
 	HandlebarsHelpers.register();
 	HandlebarsPartials.register();
 	ReferenceHandbook.registerHooks();

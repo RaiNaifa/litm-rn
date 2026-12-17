@@ -4,9 +4,11 @@ import { openCharacterHud } from "../../apps/character-hud.js";
 import { FellowshipAdvancementApp } from "../../apps/fellowship-advancement.js";
 import { HeroCreationApp } from "../../apps/hero-creation.js";
 import { PromiseFulfillmentApp } from "../../apps/promise-fulfillment.js";
-import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import { ThemeAdvancementApp } from "../../apps/theme-advancement.js";
+import { bindBackpackSorting } from "../../components/backpack-sorting.js";
 import { bindNoticedTagSorting } from "../../components/noticed-tag-sorting.js";
+import { actorDropData, backpackEffectTransferType, writeTagDragData } from "../../components/tag-drag-data.js";
+import { bindThemeTagSorting } from "../../components/theme-tag-sorting.js";
 import { cloneCollection } from "../../data/keyed-collections.js";
 import {
 	cloneStoryRotes,
@@ -15,6 +17,7 @@ import {
 } from "../../item/rote/rote-links.js";
 import { storyStatuses } from "../../item/storytheme/statuses.js";
 import { reconcileLiveDOM } from "../../mixins/live-dom.js";
+import { toggleRollTag, burnSelection, canBurnSelection, commonSelection } from "../../system/common-roll.js";
 import { createPrivate } from "../../system/private-creation.js";
 import { SharedStorage } from "../../system/shared-storage.js";
 import { ThemeAdvancement } from "../../system/theme-advancement.js";
@@ -29,9 +32,6 @@ import {
 	getOwningWindow,
 	localize as t,
 } from "../../utils.js";
-import { bindThemeTagSorting } from "../../components/theme-tag-sorting.js";
-import { actorDropData, backpackEffectTransferType, writeTagDragData } from "../../components/tag-drag-data.js";
-import { bindBackpackSorting } from "../../components/backpack-sorting.js";
 import { moveBackpackTag } from "./backpack-tags.js";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -300,21 +300,29 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		return this.#roll;
 	}
 
+	#rollMarkers() {
+		const selectedIds = new Set(game.litm?.getSelectedTagIds?.(this.actor.id));
+		const burnedIds = new Set();
+		const collect = (tags) => {
+			for (const [id, state] of tags ?? []) {
+				selectedIds.add(id);
+				if (state === "burned") burnedIds.add(id);
+			}
+		};
+		for (const tags of game.litm?.rollSelection?.get(this.actor.id)?.values() ?? []) collect(tags);
+		const common = commonSelection();
+		collect(common.get(this.actor.uuid));
+		collect(common.get("fellowship"));
+		return { selectedIds, burnedIds };
+	}
+
 	/** Update roll-selection markers without rebuilding the full character sheet. */
 	updateRollSelectionDisplay() {
 		if (!this.rendered || !this.element) return;
-		const selectedIds =
-			game.litm?.getSelectedTagIds?.(this.actor.id) ?? new Set();
-		const burnedIds = new Set();
+		const { selectedIds, burnedIds } = this.#rollMarkers();
 		const helpingIds = new Set(
 			(SharedStorage.readStoryConfig().helpingTags ?? []).map((tag) => tag.id),
 		);
-		for (const tagMap of game.litm?.rollSelection
-			?.get(this.actor.id)
-			?.values() ?? []) {
-			for (const [tagId, state] of tagMap)
-				if (state === "burned") burnedIds.add(tagId);
-		}
 		const selector = [
 			".litm--story-tag[data-id]",
 			".litm--theme-title[data-id]",
@@ -827,16 +835,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		context.blankEditingNoticedTagId = this.#blankEditingNoticedTagId;
 
 		// Roll selection tags — flat array of tagIds selected for this actor
-		const rollTagSet =
-			game.litm?.getSelectedTagIds?.(this.actor.id) || new Set();
-		context.rollTags = [...rollTagSet];
-		const burntTagIds = new Set();
-		const actorSelection = game.litm?.rollSelection?.get(this.actor.id);
-		for (const tagMap of actorSelection?.values() || []) {
-			for (const [tagId, state] of tagMap) {
-				if (state === "burned") burntTagIds.add(tagId);
-			}
-		}
+		const { selectedIds, burnedIds: burntTagIds } = this.#rollMarkers();
+		context.rollTags = [...selectedIds];
 		context.burntTags = [...burntTagIds].map((id) => ({ id }));
 
 		context.helpingTags = SharedStorage.readStoryConfig()?.helpingTags || [];
@@ -2074,7 +2074,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				!resolved.tag.isScratched &&
 				!resolved.tag.isHindering &&
 				!resolved.tag.isCrispy &&
-				!isBurnedInRoll
+				!isBurnedInRoll &&
+				canBurnSelection(this.actor.id, this.actor.uuid, resolved.tag.id)
 			) {
 				addOption(t("Litm.ui.burn-in-roll"), "fa-solid fa-fire", () =>
 					this.#burnTagInRoll(resolved.tag),
@@ -2212,7 +2213,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			this.#findCharacterTag(tag.id)?.kind === "fellowship"
 				? "fellowship"
 				: this.actor.uuid;
-		game.litm?.addTagToRoll?.(this.actor.id, ref, tag.id, "burned");
+		burnSelection(this.actor.id, ref, tag.id);
 		this.updateRollSelectionDisplay();
 	}
 
@@ -3201,6 +3202,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
 		const t = event.currentTarget;
 		const id = t.dataset.id;
+
 		const selected = Boolean(t.closest("[data-selected]"));
 
 		const item = t.dataset.storyItem
@@ -3230,20 +3232,20 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		}
 		if (!selected && tag.isScratched) return;
 
-		if (selected) {
-			game.litm?.removeTagFromActorRoll?.(this.actor.id, id);
-		} else {
-			const ref = item
-				? t.dataset.ref
-				: resolved?.kind === "fellowship"
-					? "fellowship"
-					: this.actor.uuid;
-			const state = game.user.isGM
-				? RollTargetPopup.gmState(tag.type)
-				: await RollTargetPopup.playerState(event, tag);
-			if (!state) return;
-			game.litm?.addTagToRoll?.(this.actor.id, ref, id, state);
-		}
+		const ref = item
+			? t.dataset.ref
+			: resolved?.kind === "fellowship"
+				? "fellowship"
+				: this.actor.uuid;
+		await toggleRollTag({
+			actor: this.actor,
+			rollActor: this.actor,
+			ref,
+			tagId: id,
+			tagType: tag.type,
+			isCrispy: tag.isCrispy,
+			isHindering: tag.isHindering,
+		});
 		this.updateRollSelectionDisplay();
 	}
 

@@ -1,3 +1,61 @@
+/* GM selection and its matching sample in the Foundry tooltip. */
+:is([data-gm-selection], .litm--tm-tag-item[data-selected="common"], .litm--tag-item[data-selected="common"], .litm--gm-key) {
+	outline: 2px solid var(--litm-color-common-selection, #ac3029);
+	outline-offset: -1px;
+	box-shadow: 0 0 5px 1px rgb(240 65 44 / 50%), inset 0 0 0 1px var(--litm-color-common-selection, #ac3029);
+}
+
+.litm--gm-key {
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	margin: 5px 2px 0;
+	vertical-align: -1px;
+}
+
+.litm--tm-tag-inner {
+	& > litm-roll-direction {
+		display: inline-flex;
+		flex: 0 0 18px;
+		align-self: center;
+		line-height: 0;
+		position: relative;
+		z-index: 1;
+	}
+}
+
+.litm--tag-item[data-selected] {
+	& .litm--tm-tag-text {
+		position: relative;
+		isolation: isolate;
+		display: inline-block;
+		padding-inline: var(--litm-space-1);
+	}
+}
+
+:is(.litm--tag-item, .litm--tm-tag-item)[data-selected] {
+	& .litm--tm-tag-text {
+		&::before {
+			content: "";
+			position: absolute;
+			inset: 0;
+			background-color: var(--litm-color-text-espresso);
+			mask: url(../assets/media/brush.svg) no-repeat center / 100% 100%;
+			pointer-events: none;
+			z-index: -1;
+		}
+	}
+
+	&[data-burned] {
+		& .litm--tm-tag-text {
+			&::before {
+				background-color: var(--litm-color-text-accent-brick);
+				filter: drop-shadow(0 0 2px var(--litm-color-text-accent-brick));
+			}
+		}
+	}
+}
+
 body.litm--show-status-values
 	.litm--tm-tag-text[data-status-tier]:not(:read-write)::after {
 	content: "-" attr(data-status-tier);
@@ -381,22 +439,6 @@ body.theme-dark .application.litm--story-profile-settings {
 		font-size: var(--font-size-14);
 		line-height: 1.4;
 		position: relative;
-	}
-
-	& .litm--tm-tag-item[data-selected] .litm--tm-tag-text::before {
-		content: "";
-		position: absolute;
-		inset: 0;
-		background-color: var(--litm-color-text-espresso);
-		-webkit-mask: url(../assets/media/brush.svg) no-repeat center / 100% 100%;
-		mask: url(../assets/media/brush.svg) no-repeat center / 100% 100%;
-		pointer-events: none;
-		z-index: -1;
-	}
-
-	& .litm--tm-tag-item[data-selected][data-burned] .litm--tm-tag-text::before {
-		background-color: var(--litm-color-text-accent-brick);
-		filter: drop-shadow(0 0 2px var(--litm-color-text-accent-brick));
 	}
 
 	& .litm--tm-tag-text {
@@ -1711,7 +1753,7 @@ body.theme-dark .application.litm--story-profile-settings {
 		var(--litm-color-text-accent-rust);
 	background-blend-mode: overlay;
 }
-.litm--tag-ribbon button {
+.litm--tag-ribbon button:where(:not(.litm--tag-control)) {
 	width: auto;
 	height: auto;
 	min-height: 22px;

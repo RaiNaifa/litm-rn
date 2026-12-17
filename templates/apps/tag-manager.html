@@ -4,20 +4,20 @@
   data-tag-id="{{tag.id}}" data-ref="{{ref}}" data-tag-type="{{tag.type}}"
   data-source-id="{{ifThen (eq ref 'story') @root.storyProfileId (ifThen (eq ref 'scene') @root.sceneId ref)}}"
   data-readonly="{{readonly}}"
-  {{#if (lookup @root.playerRollSelMap (concat ref ":" tag.id))}}data-selected{{/if}}
+  {{#if (lookup @root.commonTags (concat ref ":" tag.id))}}data-selected="common"{{else if (lookup @root.playerRollSelMap (concat ref ":" tag.id))}}data-selected{{/if}}
   {{#if (eq (lookup @root.playerRollSelMap (concat ref ":" tag.id)) "burned")}}data-burned{{/if}}
   {{#if @root.isGM}}draggable="true"{{/if}}
-  data-tooltip="{{tag.name}}{{#if tag.value}} ({{tag.value}}){{/if}}">
+  data-tooltip="{{tag.name}}{{#if tag.value}} ({{tag.value}}){{/if}}{{#if (lookup @root.commonTags (concat ref ':' tag.id))}}<br><span class='litm--gm-key'></span> – {{localize 'Litm.ui.gm-choice'}}{{/if}}">
   <div class="litm--tm-tag-visual">
   <div class="litm--tm-tag-inner">
-    {{! Tag name (editable or not) — pushed left }}
+    {{litmRollDirection ref tag.id tag.type tag.isHindering}}
     <div class="litm--tm-tag-name{{#if (and tag.isScratched readonly)}} litm--tm-scratched-text{{/if}}"
       {{#if (and @root.isGM (ne tag.type 'limit') (not tag.isScratched))}}data-action="select"
-      {{else if (and @root.hasPlayerCharacter (not tag.isScratched) (or (eq tag.type 'tag') (eq tag.type 'status') (eq tag.type 'powerTag') (eq tag.type 'weaknessTag') (eq tag.type 'weaknessStoryTag') (eq tag.type 'themeTag') (eq tag.type 'powerCrispy') (eq tag.type 'themeCrispy')))}}data-action="player-select"{{/if}}
+      {{else if (and @root.hasPlayerCharacter (not tag.isScratched) (ne tag.type 'limit'))}}data-action="player-select"{{/if}}
       contenteditable="{{ifThen (and (eq tag.id editingId) (eq ref @root.editingRef)) 'true' 'false'}}"
       data-id="{{tag.id}}" data-ref="{{ref}}"
       data-tag-type="{{tag.type}}" data-is-scratched="{{tag.isScratched}}"
-      >{{#if (or (eq tag.type 'powerCrispy') (eq tag.type 'powerTag') (eq tag.type 'themeCrispy') (eq tag.type 'themeTag'))}}<i class="litm--tm-type-icon" style="background-image:url('systems/litm-rn/assets/media/icons/weakness-marker-litm_inactive.svg')"></i>{{/if}}{{#if (eq tag.type 'weaknessTag')}}<i class="litm--tm-type-icon" style="background-image:url('systems/litm-rn/assets/media/icons/weakness-marker-litm_active.svg')"></i>{{/if}}<span class="litm--tm-tag-text" {{#if (eq tag.type "status")}}data-status-tier="{{litmStatusTier tag.values tag.value}}"{{/if}}>{{tag.name}}</span>
+      >{{#if (or (eq tag.type 'powerCrispy') (eq tag.type 'powerTag') (eq tag.type 'themeCrispy') (eq tag.type 'themeTag'))}}<i class="litm--tm-type-icon" style="background-image:url('systems/litm-rn/assets/media/icons/weakness-marker-litm_inactive.svg')"></i>{{/if}}{{#if (or (eq tag.type 'weaknessTag') (eq tag.type 'weaknessStoryTag'))}}<i class="litm--tm-type-icon" style="background-image:url('systems/litm-rn/assets/media/icons/weakness-marker-litm_active.svg')"></i>{{/if}}<span class="litm--tm-tag-text" {{#if (eq tag.type "status")}}data-status-tier="{{litmStatusTier tag.values tag.value}}"{{/if}}>{{tag.name}}</span>
     </div>
 
     {{! Right-aligned indicators block }}

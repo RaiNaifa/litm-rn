@@ -1,10 +1,16 @@
 import { writeTagDragData } from "../components/tag-drag-data.js";
-import { RollTargetPopup } from "../apps/roll-target-popup.js";
 import {
 	changeStoryStatus,
 	resolveStoryTheme,
 	storyStatuses,
 } from "../item/storytheme/statuses.js";
+import {
+	commonSelection,
+	toggleRollTag,
+	canBurnSelection,
+	burnSelection,
+	commonState,
+} from "../system/common-roll.js";
 import { createPrivate } from "../system/private-creation.js";
 import {
 	isSceneActorHidden,
@@ -824,8 +830,17 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const playerSelection = playerCharacter
 			? game.litm?.rollSelection?.get(playerCharacter.id)
 			: null;
+		const commonTags = {};
+		for (const [ref, tags] of commonSelection()) {
+			for (const [id, state] of tags) {
+				const key = ref === `scene:${canvas.scene?.id}` ? "scene" : ref;
+				playerRollSelMap[`${key}:${id}`] = state;
+				commonTags[`${key}:${id}`] = true;
+			}
+		}
 		for (const [ref, tagMap] of playerSelection || []) {
 			for (const [tagId, state] of tagMap) {
+				if (commonState(ref, tagId) !== undefined) continue;
 				playerRollSelMap[`${ref}:${tagId}`] = state;
 				if (ref === `scene:${canvas.scene?.id}`)
 					playerRollSelMap[`scene:${tagId}`] = state;
@@ -852,6 +867,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			editingRef: this.#editingTagRef,
 			rollSelMap,
 			playerRollSelMap,
+			commonTags,
 			hasPlayerCharacter: !!playerCharacter,
 		};
 	}
@@ -1824,13 +1840,9 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			!tag.isCrispy &&
 			!tag.isScratched;
 		const playerActorId = !game.user.isGM ? game.user.character?.id : null;
-		const isBurnedInRoll = playerActorId
-			? game.litm?.rollSelection
-					?.get(playerActorId)
-					?.get(this.#rollSelectionRef(ref))
-					?.get(id) === "burned"
-			: false;
-		if (readonly && (!isBurnableTag || isBurnedInRoll)) return;
+		const selectionRef = this.#rollSelectionRef(ref);
+		const unavailable = playerActorId && !canBurnSelection(playerActorId, selectionRef, id);
+		if (readonly && (!isBurnableTag || unavailable)) return;
 		const actor = !["story", "scene"].includes(ref)
 			? this.#resolveActor(ref)
 			: null;
@@ -1838,7 +1850,7 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			!readonly &&
 			(theme?.isOwner || ["story", "scene"].includes(ref) || actor?.isOwner);
 		if (!canManage && (!playerActorId || !isBurnableTag)) return;
-		if (!canManage && isBurnedInRoll) return;
+		if (!canManage && unavailable) return;
 
 		this.#closeTagContextMenu();
 		const ribbon = trigger.closest(
@@ -1994,17 +2006,12 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		}
 		if (isBurnableTag && !game.user.isGM && game.user.character) {
 			const actorId = game.user.character.id;
-			if (!isBurnedInRoll)
+			if (!unavailable)
 				addOption(t("Litm.ui.burn-in-roll"), "fa-solid fa-fire", () => {
 					const currentTag = this.#findTag(ref, id);
 					if (!currentTag || currentTag.isScratched || currentTag.isCrispy)
 						return;
-					game.litm?.addTagToRoll?.(
-						actorId,
-						this.#rollSelectionRef(ref),
-						id,
-						"burned",
-					);
+					burnSelection(actorId, selectionRef, id);
 				});
 		}
 		if (canManage && tag.type === "tag") {
@@ -3047,7 +3054,14 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		this.render();
 	}
 
-	async select(event, target, { ref, id }, actorTag = null) {
+	/** Select for the Narrator, keeping personal HUD tags with their hero. */
+	async select(
+		event,
+		target,
+		{ ref, id },
+		actorTag = null,
+		personalActor = null,
+	) {
 		if (!game.user.isGM) return;
 		if (this.#editingTagId) return;
 		if (event?.detail > 1) return;
@@ -3056,41 +3070,42 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const tag = actorTag ?? this.#findTag(ref || "story", id);
 		if (!tag || tag.isScratched) return;
 
-		const tagName = target.textContent?.trim() || "";
-		const changed = await RollTargetPopup.selectTarget(event, {
+		const changed = await toggleRollTag({
+			actor: personalActor,
 			tagId: id,
-			tagType: tag.type,
-			tagName,
+			tagType: target.closest("[data-tag-type]")?.dataset.tagType || tag.type,
+			isCrispy: tag.isCrispy,
+			isHindering: tag.isHindering,
 			ref: this.#rollSelectionRef(ref || "story"),
 		});
 		if (changed) this.render();
 	}
 
-	async "player-select"(event, target, { ref, id }, actorTag = null) {
+	async "player-select"(event, target, { ref, id }, actorTag = null, rollActor = null) {
 		if (
 			game.user.isGM ||
-			!game.user.character ||
+			!(rollActor ?? game.user.character) ||
 			event?.detail > 1 ||
 			!ref ||
 			!id
 		)
 			return;
-		const tag = actorTag ?? this.#findTag(ref, id);
-		if (!tag || ["limit", "might"].includes(tag.type)) return;
-		if (tag.isScratched) return;
-		const actorId = game.user.character.id;
-		const selectionRef = this.#rollSelectionRef(ref);
-		const selected = game.litm?.rollSelection
-			?.get(actorId)
-			?.get(selectionRef)
-			?.has(id);
-		if (selected) {
-			game.litm?.removeTagFromRoll?.(actorId, selectionRef, id);
-			return;
+		let tag = actorTag ?? this.#findTag(ref, id);
+		// Public tags on linked themes are selectable even without opening the item.
+		if (!tag && ref.startsWith("story-theme-")) {
+			const item = resolveStoryTheme(ref);
+			if (item && this.#storyConfig.storyThemeIds?.includes(item.id)) {
+				tag = storyStatuses(item).find(entry => entry.id === id) ??
+					item.system.allTags.find(entry => entry.id === id && !entry.isPrivate);
+			}
 		}
-		const state = await RollTargetPopup.playerState(event, tag);
-		if (!state) return;
-		game.litm?.addTagToRoll?.(actorId, selectionRef, id, state);
+		if (!tag || tag.type === "limit") return;
+		if (tag.isScratched) return;
+		return toggleRollTag({
+			rollActor,
+			ref: this.#rollSelectionRef(ref), tagId: id,
+			tagType: target.closest("[data-tag-type]")?.dataset.tagType || tag.type, isHindering: tag.isHindering,
+		});
 	}
 
 	async "remove-tag"(event, target, { ref, id }) {
@@ -4201,9 +4216,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			if (!canReadStoryTheme(item, game.user)) return null;
 			const status = storyStatuses(item).find((entry) => entry.id === tagId);
 			if (status) return status;
-			return (
-				item.system.allTags.find((tag) => tag.id === tagId)?.toObject() ?? null
-			);
+			const tag = item.system.allTags.find((entry) => entry.id === tagId);
+			return tag?.toObject?.() ?? tag ?? null;
 		}
 		const actor = this.#resolveActor(ref);
 		if (!actor) return null;

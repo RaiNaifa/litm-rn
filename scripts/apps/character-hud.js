@@ -1,13 +1,14 @@
+import { createBackpackEffect } from "../actor/character/backpack-tags.js";
+import { bindBackpackSorting } from "../components/backpack-sorting.js";
+import { bindNoticedTagSorting } from "../components/noticed-tag-sorting.js";
 import { backpackEffectTransferType, writeTagDragData } from "../components/tag-drag-data.js";
 import { bindThemeTagSorting } from "../components/theme-tag-sorting.js";
-import { bindBackpackSorting } from "../components/backpack-sorting.js";
-import { confirmDelete } from "../utils.js";
-import { createBackpackEffect } from "../actor/character/backpack-tags.js";
-import { bindNoticedTagSorting } from "../components/noticed-tag-sorting.js";
 import { cloneCollection } from "../data/keyed-collections.js";
 import { bindRoteCards, getActorRotes } from "../item/rote/rote-launcher.js";
 import { storyStatuses } from "../item/storytheme/statuses.js";
+import { commonSelection } from "../system/common-roll.js";
 import { createPrivate } from "../system/private-creation.js";
+import { confirmDelete } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const sections = ["tags", "themes", "backpack", "hero", "notes", "rotes"];
@@ -141,17 +142,28 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			...backpackStories.map((story) => story.ref),
 		];
 		const effectSelections = {};
+		const personal = ["hero", "themes", "backpack"].includes(section);
+		for (const ref of selectionRefs) {
+			for (const [id, state] of commonSelection().get(ref) ?? []) {
+				effectSelections[id] = {
+					common: true,
+					burned: state === "burned",
+					portraits: [],
+				};
+			}
+		}
 		for (const [actorId, refs] of game.litm.rollSelection) {
-			if (!game.user.isGM && actorId !== game.user.character?.id) continue;
+			if (personal && actorId !== actor.id) continue;
+			if (!personal && !game.user.isGM && actorId !== game.user.character?.id) continue;
 			for (const [id, state] of selectionRefs.flatMap((ref) => [
 				...(refs.get(ref) ?? []),
 			])) {
 				effectSelections[id] ??= { portraits: [] };
 				const selected = effectSelections[id];
-				if (game.user.isGM) {
+				if (game.user.isGM && !personal) {
 					const hero = game.actors.get(actorId);
 					if (hero) selected.portraits.push({ img: hero.img, name: hero.name });
-				} else {
+				} else if (!selected.common) {
 					selected.active = true;
 					selected.burned = state === "burned";
 				}
@@ -432,14 +444,14 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			(e) => {
 				if (e.target.isContentEditable) return;
 				const target = e.currentTarget;
-				return manager[selectAction](
-					e,
-					target,
-					target.dataset,
-					target.closest("[data-hud-story]")
-						? null
-						: groupTags.get(target.dataset.id),
-				);
+				const { id, ref } = target.dataset;
+				const story = storiesByRef.get(ref);
+				const tag = story
+					? story.tags.find((entry) => entry.id === id)
+					: groupTags.get(id);
+				// Embedded theme tags share the sheet's actor ref. Statuses use the item.
+				const source = story && tag?.type !== "status" ? actor.uuid : ref;
+				return manager[selectAction](e, target, { ref: source, id }, tag, actor);
 			},
 		);
 		bind(".hud-group [data-roll], [data-archive-tag]", "contextmenu", (e) => {
@@ -481,10 +493,12 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		bind("[data-effect]", "click", (e) => {
 			if (
 				e.target.isContentEditable ||
+				e.target.closest("litm-roll-direction") ||
 				e.currentTarget.dataset.tagType === "limit"
 			)
 				return;
 			const target = e.currentTarget.querySelector(".litm--tm-tag-name");
+			// Shared effects go to the assigned hero, even when viewing another HUD.
 			return manager[selectAction](e, target, target.dataset);
 		});
 		bind("[data-effect]", "contextmenu", (event) => manager.handleRibbonTagEvent(event));

@@ -497,7 +497,10 @@ export class LitmRoll extends foundry.dice.Roll {
 
 			if (tag._ref === "fellowship") {
 				const selectionActor = game.actors.get(tag.actorId || rollingActorId);
-				const fellowship = selectionActor?.system?.fellowship;
+				const fellowship = tag.sourceFellowshipId
+					? game.items.get(tag.sourceFellowshipId)
+					: selectionActor?.system?.fellowship;
+				if (tag.sourceFellowshipId && fellowship?.type !== "fellowship") return;
 				const isThemeTag = fellowship?.system?.themeTag?.id === tag.id;
 				const isPowerTag = fellowship?.system?.powerTags?.some(
 					(entry) => entry.id === tag.id,
@@ -648,6 +651,17 @@ export class LitmRoll extends foundry.dice.Roll {
 			if (tag.type !== "weaknessTag") continue;
 			if (seenWeakness.has(tag.id)) continue;
 			seenWeakness.add(tag.id);
+			if (tag._ref === "fellowship" && tag.sourceFellowshipId) {
+				const source = game.items.get(tag.sourceFellowshipId);
+				if (
+					source?.type === "fellowship" &&
+					source.system.weaknessTags.some((entry) => entry.id === tag.id)
+				)
+					await processSafely(`weakness:${tag.id}`, () =>
+						ThemeAdvancement.increaseFellowshipTrack(source, "improve"),
+					);
+				continue;
+			}
 			const sharedTargetActorId =
 				tag.targetActorId || tag.actorId || rollingActorId;
 			const sharedTag = tag.senderActorId

@@ -77,6 +77,13 @@ test(
 					globalThis.AvatarPositionApp = { getPosition: () => ({}) };
 					globalThis.cloneCollection = (v) => structuredClone(v);
 					globalThis.getActiveRoteTagIdsForActor = () => [];
+					globalThis.bindNoticedTagSorting = () => {};
+					globalThis.bindThemeTagSorting = () => {};
+					globalThis.bindBackpackSorting = () => {};
+					globalThis.sharedDraft = new Map();
+					globalThis.commonSelection = () => sharedDraft;
+
+					globalThis.commonState = (ref, id) => sharedDraft.get(ref)?.get(id);
 					globalThis.getFellowshipActors = () => [];
 					globalThis.getAssignedUser = () => null;
 					globalThis.getAvailableFellowships = () => [];
@@ -92,6 +99,7 @@ test(
 						},
 					};
 					globalThis.game = {
+						settings: { get: () => false },
 						user: { isGM: true },
 						actors: [],
 						i18n: { localize: t },
@@ -225,6 +233,7 @@ test(
 						{ id: "two", name: "Second", level: "origin", isEmpty: true },
 					];
 					const actor = {
+						uuid: "Actor.hero",
 						id: "hero",
 						_id: "hero",
 						name: "Hero",
@@ -247,6 +256,29 @@ test(
 					};
 					const sheet = new CharacterSheet(actor);
 					await sheet.render({ force: true });
+					const tag = sheet.element.querySelector(
+						'[data-click="select"][data-id="a"]',
+					);
+					const originalTooltip = tag.dataset.tooltip;
+					sharedDraft.set(actor.uuid, new Map([["a", "negative"]]));
+					sheet.updateRollSelectionDisplay();
+					const unchanged =
+						tag.closest("[data-selected]") !== null &&
+						!tag.hasAttribute("data-gm-selection") &&
+						tag.dataset.tooltip === originalTooltip;
+					sharedDraft.clear();
+					sheet.updateRollSelectionDisplay();
+					const restored =
+						tag.closest("[data-selected]") === null &&
+						!tag.hasAttribute("data-gm-selection") &&
+						tag.dataset.tooltip === originalTooltip;
+					const expanded = sheet.element.querySelector(
+						'[data-click="toggle-tracking-cards"].active',
+					);
+					if (expanded) {
+						expanded.click();
+						await new Promise((resolve) => setTimeout(resolve, 80));
+					}
 					sheet.element.classList.add("litm", "litm--character");
 					sheet.element.style.cssText = "position: relative; width: 625px";
 					const fellowshipCard = sheet.element.querySelector(
@@ -277,6 +309,17 @@ test(
 						.querySelector('[data-click="toggle-tracking-cards"]')
 						.click();
 					await new Promise((resolve) => setTimeout(resolve, 80));
+					// Wait for the leaves to become focusable after the opening transition.
+					await Promise.allSettled(
+						sheet.element
+							.getAnimations({ subtree: true })
+							.filter(
+								(animation) =>
+									animation.effect.getComputedTiming().endTime <
+									Number.POSITIVE_INFINITY,
+							)
+							.map((animation) => animation.finished),
+					);
 					// Set editor state while exercising the production render and listener lifecycle.
 					sheet.setEditorForTest("a");
 					const leaf = sheet.element.querySelector(
@@ -357,6 +400,8 @@ test(
 						).contentEditable === "false";
 					return {
 						emptyFellowshipPosition,
+						unchanged,
+						restored,
 						filledFellowshipPosition,
 						hiddenSkipped,
 						leafStable,
@@ -375,6 +420,7 @@ test(
 					};
 				});
 				assert.equal(result.hiddenSkipped, true, `v${version}`);
+				assert.equal(result.unchanged && result.restored, true);
 				assert.deepEqual(result.emptyFellowshipPosition, [
 					"0px",
 					"-40px",

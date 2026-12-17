@@ -4,6 +4,13 @@ import {
 	prepareRoteAutomation,
 } from "../item/rote/rote-automation.js";
 import { getFellowshipActors } from "../utils.js";
+import {
+	changeGroupTag,
+	clearCommonSelection,
+	commonSelection,
+	pruneConflicts,
+	setCommonState,
+} from "./common-roll.js";
 import { SharedStorage } from "./shared-storage.js";
 const { fromUuid } = foundry.utils;
 
@@ -454,6 +461,7 @@ export class Sockets {
 			} else {
 				includeSelection(game.litm.rollSelection.get(actor.id));
 			}
+			includeSelection(commonSelection());
 			const claimedTags = [
 				...(data.burntTags ?? []),
 				...(data.crispyTags ?? []),
@@ -490,6 +498,7 @@ export class Sockets {
 				return;
 			}
 			this.#processedPostRollIds.add(data.rollId);
+			if (data.commonRevision) await clearCommonSelection(data.commonRevision);
 			if (this.#processedPostRollIds.size > 500) {
 				this.#processedPostRollIds.delete(
 					this.#processedPostRollIds.values().next().value,
@@ -622,6 +631,8 @@ export class Sockets {
 				...data,
 				rollApproval: {
 					state: "approved",
+					reviewId: data.reviewId,
+					signature: data.signature,
 					power: data.power,
 					userId: data.userId,
 				},
@@ -644,6 +655,7 @@ export class Sockets {
 			if (actor && (game.user.isGM || actor.isOwner)) {
 				const update = {
 					actorId: data.actorId,
+					clearedReviewId: data.reviewId,
 					rollApproval: { state: "draft", power: null, userId: "" },
 				};
 				actor.sheet.updateRollDialog(update);
@@ -751,6 +763,18 @@ export class Sockets {
 	}
 
 	static #registerRollSelectionSyncListener() {
+		Sockets.on("editCommonRoll", ({ data, senderId }) => {
+			if (game.users.activeGM?.id !== game.user.id || !data?.expected) return;
+			const sender = game.users.get(senderId);
+			if (sender?.active)
+				void setCommonState(
+					data.ref,
+					data.id,
+					data.state,
+					sender,
+					data.expected,
+				);
+		});
 		Sockets.on("syncRollSelection", (event) => {
 			const { data } = event;
 			if (!data?.actorId || !data?.selection) return;
@@ -760,6 +784,7 @@ export class Sockets {
 				actorMap.set(ref, new Map(Object.entries(tagMap)));
 			}
 			sel.set(data.actorId, actorMap);
+			pruneConflicts();
 			game.litm?._finalizeRollSelectionChange?.({
 				scope: "actor",
 				ownerId: data.actorId,
@@ -773,15 +798,30 @@ export class Sockets {
 	}
 
 	static #registerGmRollSelectionSyncListener() {
+		Sockets.on("editGroupRoll", ({ data, senderId }) => {
+			const sender = game.users.get(senderId);
+			if (!sender?.active || sender.isGM || !data) return;
+			const { userId, ref, tagId, state } = data;
+			if (!changeGroupTag(userId, ref, tagId, state, sender)) return;
+			game.litm._finalizeRollSelectionChange({
+				scope: "gm",
+				ownerId: userId,
+				ref,
+				tagId,
+				operation: "sync",
+			});
+		});
 		Sockets.on("syncGmRollSelection", (event) => {
 			const { data } = event;
 			if (!data?.userId || !data?.selection) return;
-			const sel = game.litm.gmRollSelection;
+			const sender = game.users.get(event.senderId);
+			if (!sender?.isGM) return;
 			const userMap = new Map();
 			for (const [ref, tagMap] of Object.entries(data.selection)) {
 				userMap.set(ref, new Map(Object.entries(tagMap)));
 			}
-			sel.set(data.userId, userMap);
+			game.litm.gmRollSelection.set(data.userId, userMap);
+			pruneConflicts(game.litm.gmRollSelection);
 			game.litm?._finalizeRollSelectionChange?.({
 				scope: "gm",
 				ownerId: data.userId,
@@ -809,6 +849,7 @@ export class Sockets {
 				if (!Object.keys(selection).length)
 					changes.push({ ownerId: actorId, operation: "reset" });
 			}
+			pruneConflicts();
 			game.litm?._finalizeRollSelectionChange?.({
 				scope: "actor",
 				operation: "batch",
@@ -816,7 +857,9 @@ export class Sockets {
 			});
 		});
 
-		Sockets.on("syncGmRollSelectionBatch", ({ data }) => {
+		Sockets.on("syncGmRollSelectionBatch", ({ data, senderId }) => {
+			const sender = game.users.get(senderId);
+			if (!sender?.isGM) return;
 			const entries = Object.entries(data?.selections ?? {});
 			if (!entries.length) return;
 			const changes = [];
@@ -830,6 +873,7 @@ export class Sockets {
 				if (!Object.keys(selection).length)
 					changes.push({ ownerId: userId, operation: "reset" });
 			}
+			pruneConflicts(game.litm.gmRollSelection);
 			game.litm?._finalizeRollSelectionChange?.({
 				scope: "gm",
 				operation: "batch",

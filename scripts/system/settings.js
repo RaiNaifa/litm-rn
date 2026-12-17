@@ -4,6 +4,7 @@ import {
 } from "../apps/reference-handbook.js";
 import { StoryProfileSettings } from "../apps/story-profile-settings.js";
 import { ThemeSourceSettings } from "../apps/theme-source-settings.js";
+import { registerCommonRollSettings } from "./common-roll.js";
 
 export class LitmSettings {
 	static register() {
@@ -276,6 +277,7 @@ export class LitmSettings {
 			},
 		});
 
+		registerCommonRollSettings();
 		game.settings.register("litm-rn", "rollSelections", {
 			scope: "client",
 			config: false,

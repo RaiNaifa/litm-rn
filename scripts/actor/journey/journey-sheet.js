@@ -1,10 +1,10 @@
-import { RollTargetPopup } from "../../apps/roll-target-popup.js";
 import {
 	ThemeContentBackgroundApp,
 	positionThemeContentArt,
 } from "../../apps/theme-content-background.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
+import { toggleRollTag, burnSelection, canBurnSelection, commonSelection } from "../../system/common-roll.js";
 import { createPrivate } from "../../system/private-creation.js";
 import { SharedStorage } from "../../system/shared-storage.js";
 import { confirmDelete, localize as t } from "../../utils.js";
@@ -106,6 +106,7 @@ export class JourneySheet extends HandlebarsApplicationMixin(
 	async _prepareContext(options) {
 		const context = await super._prepareContext(options);
 		context.document = this.document;
+		context.rollSource = this.document.uuid;
 		context.isEditable = this.isEditable;
 		context.isGM = game.user.isGM;
 		context.system = this.document.system.toObject();
@@ -139,7 +140,8 @@ export class JourneySheet extends HandlebarsApplicationMixin(
 		const characters =
 			game.actors?.filter((actor) => actor.type === "character") || [];
 		for (const [actorId, refMap] of game.litm?.rollSelection || []) {
-			for (const [, tagMap] of refMap) {
+			for (const [ref, tagMap] of refMap) {
+				if (ref !== this.document.uuid) continue;
 				for (const [tagId, state] of tagMap) {
 					rollSelMap[tagId] ??= [];
 					const character = characters.find((actor) => actor.id === actorId);
@@ -154,6 +156,12 @@ export class JourneySheet extends HandlebarsApplicationMixin(
 				}
 			}
 		}
+		context.playerTags = game.user.isGM ? {} : Object.fromEntries(
+			game.litm?.rollSelection?.get(game.user.character?.id)?.get(this.document.uuid) ?? [],
+		);
+		context.commonTags = Object.fromEntries(
+			[...(commonSelection().get(this.document.uuid)?.keys() ?? [])].map(id => [id, true]),
+		);
 		context.rollSelMap = rollSelMap;
 		context.items = await Promise.all(
 			this.actor.items
@@ -504,13 +512,16 @@ export class JourneySheet extends HandlebarsApplicationMixin(
 	}
 
 	async #selectTag(event) {
-		if (!game.user.isGM || this.#editingTagId || event.detail > 1) return;
+		if (this.#editingTagId || event.detail > 1) return;
 		const target = event.currentTarget;
 		const id = target.dataset.id || target.closest("[data-id]")?.dataset.id;
 		if (!id) return;
-		const changed = await RollTargetPopup.selectTarget(event, {
+		const flags = this.document.effects?.get(id)?.flags?.["litm-rn"];
+		const changed = await toggleRollTag({
 			tagId: id,
-			tagName: target.textContent.trim(),
+			tagType: flags?.type,
+			isHindering: flags?.isHindering,
+			isCrispy: flags?.isCrispy,
 			ref: this.document.uuid,
 		});
 		if (changed) this.render();
@@ -757,19 +768,9 @@ export class JourneySheet extends HandlebarsApplicationMixin(
 			if (kind === "tag") {
 				if (!game.user.isGM && game.user.character && !flags.isCrispy) {
 					const actorId = game.user.character.id;
-					const isBurned =
-						game.litm?.rollSelection
-							?.get(actorId)
-							?.get(this.document.uuid)
-							?.get(id) === "burned";
-					if (!isBurned) {
+					if (canBurnSelection(actorId, this.document.uuid, id)) {
 						addOption(t("Litm.ui.burn-in-roll"), "fa-solid fa-fire", () =>
-							game.litm?.addTagToRoll?.(
-								actorId,
-								this.document.uuid,
-								id,
-								"burned",
-							),
+							burnSelection(actorId, this.document.uuid, id),
 						);
 					}
 				}

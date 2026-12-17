@@ -1,11 +1,11 @@
-import { actorDropData } from "../../components/tag-drag-data.js";
 import { openCharacterHud } from "../../apps/character-hud.js";
-import { RollTargetPopup } from "../../apps/roll-target-popup.js";
+import { actorDropData } from "../../components/tag-drag-data.js";
 import { normalizeSpecialText } from "../../data/specials.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
 import { applyChallengeAddon } from "../../system/challenge-addon.js";
 import { getChallengeRatingMax } from "../../system/challenge-rating.js";
+import { toggleRollTag, burnSelection, canBurnSelection, commonSelection } from "../../system/common-roll.js";
 import { createPrivate } from "../../system/private-creation.js";
 import { SharedStorage } from "../../system/shared-storage.js";
 import {
@@ -161,6 +161,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		const context = await super._prepareContext(options);
 		context.system = this.document.system.toObject();
 		context.document = this.document;
+		context.rollSource = this.document.uuid;
 		context.isEditing = this.isEditing;
 		context.isEditable = this.isEditable;
 
@@ -259,6 +260,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		if (game.litm?.rollSelection) {
 			for (const [actorId, refMap] of game.litm.rollSelection) {
 				for (const [ref, tagMap] of refMap) {
+				if (ref !== this.document.uuid) continue;
 					for (const [tagId, state] of tagMap) {
 						if (!selMap[tagId]) selMap[tagId] = [];
 						const char = allCharacters.find((c) => c.id === actorId);
@@ -274,6 +276,12 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 				}
 			}
 		}
+		context.playerTags = game.user.isGM ? {} : Object.fromEntries(
+			game.litm?.rollSelection?.get(game.user.character?.id)?.get(this.document.uuid) ?? [],
+		);
+		context.commonTags = Object.fromEntries(
+			[...(commonSelection().get(this.document.uuid)?.keys() ?? [])].map(id => [id, true]),
+		);
 		context.rollSelMap = selMap;
 		context.editingTagId = this.#editingTagId;
 		context.editingLimitIndex = this.#editingLimitIndex;
@@ -706,19 +714,17 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 	}
 
 	async #selectTag(event) {
-		if (!game.user.isGM) return;
 		if (this.#editingTagId) return;
 		if (event.detail > 1) return;
 		const t = event.currentTarget;
 		const id = t.dataset.id || t.closest("[data-id]")?.dataset.id;
 		if (!id) return;
-		const tagName =
-			t.textContent.trim() ||
-			t.querySelector(".litm--tm-tag-name")?.textContent?.trim() ||
-			"";
-		const changed = await RollTargetPopup.selectTarget(event, {
+		const flags = this.document.effects?.get(id)?.flags?.["litm-rn"];
+		const changed = await toggleRollTag({
 			tagId: id,
-			tagName,
+			tagType: flags?.type,
+			isHindering: flags?.isHindering,
+			isCrispy: flags?.isCrispy,
 			ref: this.document.uuid,
 		});
 		if (changed) this.render();
@@ -975,12 +981,9 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 			) {
 				const actorId = game.user.character.id;
 				const ref = this.document.uuid;
-				const isBurned =
-					game.litm?.rollSelection?.get(actorId)?.get(ref)?.get(id) ===
-					"burned";
-				if (!isBurned)
+				if (canBurnSelection(actorId, ref, id))
 					addOption(t("Litm.ui.burn-in-roll"), "fa-solid fa-fire", () =>
-						game.litm?.addTagToRoll?.(actorId, ref, id, "burned"),
+						burnSelection(actorId, ref, id),
 					);
 			}
 			if (kind === "tag")
