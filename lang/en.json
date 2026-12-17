@@ -887,7 +887,7 @@
 			"roll-rejected": "{name} has rejected the roll. Please make any necessary adjustments, or close the dialog if you did not intend to roll.",
 			"roll-success": "The action succeeds. <br /> There are no Consequences.",
 			"roll-title": "Roll Dice",
-			"roll-tracked": "Tracked",
+			"roll-tracked": "Detailed",
 			"roll-tracked-hint": "<span class='reference'>Right-Click</span> to post Effects to chat.",
 			"roll-tracked-success": "You may <i>Push Your Luck</i>: accept Consequences to get 1 more Power to spend on Effects.",
 			"roll-tracked-quick-success": "You may <i>Push Your Luck</i>: accept Consequences to achieve a Great Success, gaining an extra benefit at the Narrator's discretion.",
