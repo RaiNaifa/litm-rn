@@ -1,3 +1,4 @@
+import { noticeStack } from "./notice-stack.js";
 import {
 	executeRoteAutomation,
 	getApprovedRoteExecution,
@@ -236,12 +237,7 @@ export class Sockets {
 
 	/** Show a compact Narrator-only Sacrifice proposal above the player list. */
 	static #showSacrificeProposal(actor, data) {
-		let container = document.querySelector("#litm-sacrifice-proposals");
-		if (!container) {
-			container = document.createElement("div");
-			container.id = "litm-sacrifice-proposals";
-			document.body.appendChild(container);
-		}
+		const container = noticeStack();
 		document.querySelector(`[data-sacrifice-proposal="${actor.id}"]`)?.remove();
 
 		const card = document.createElement("div");
@@ -710,12 +706,7 @@ export class Sockets {
 
 	/** Show a compact roll-review request to this Narrator. */
 	static #showRollApprovalRequest(actor, data) {
-		let container = document.querySelector("#litm-roll-approval-requests");
-		if (!container) {
-			container = document.createElement("div");
-			container.id = "litm-roll-approval-requests";
-			document.body.appendChild(container);
-		}
+		const container = noticeStack();
 		document
 			.querySelector(`[data-roll-approval-request="${actor.id}"]`)
 			?.remove();

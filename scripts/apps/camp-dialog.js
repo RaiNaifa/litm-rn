@@ -1,3 +1,4 @@
+import { noticeStack } from "../system/notice-stack.js";
 import { cloneCollection } from "../data/keyed-collections.js";
 import { SharedStorage } from "../system/shared-storage.js";
 import { Sockets } from "../system/sockets.js";
@@ -1186,16 +1187,16 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			SharedStorage.readSetting("campSessions")?.active ?? {},
 		).filter((session) => this.#canView(session));
 		const doc = document;
-		let container = doc.querySelector("#litm-camp-notices");
-		if (!container) {
-			container = doc.createElement("div");
-			container.id = "litm-camp-notices";
-			doc.body.appendChild(container);
-		}
-		container.replaceChildren();
-		for (const session of sessions) {
-			const app = this.#instances.get(session.fellowshipId);
-			if (app?.rendered) continue;
+		const visible = sessions.filter(
+			(session) => !this.#instances.get(session.fellowshipId)?.rendered,
+		);
+		const previous = new Map(
+			Array.from(doc.querySelectorAll("[data-camp-notice]"), (card) => [
+				card.dataset.campNotice,
+				card,
+			]),
+		);
+		for (const session of visible) {
 			const card = doc.createElement("div");
 			card.className = "litm litm--sacrifice-proposal litm--camp-proposal";
 			card.dataset.campNotice = session.fellowshipId;
@@ -1208,8 +1209,12 @@ export class CampDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			open.dataset.tooltip = t("Litm.camp.open");
 			open.addEventListener("click", () => this.open(session.fellowshipId));
 			card.append(label, open);
-			container.append(card);
+			const old = previous.get(session.fellowshipId);
+			if (old) old.replaceWith(card);
+			else noticeStack().append(card);
+			previous.delete(session.fellowshipId);
 		}
+		for (const card of previous.values()) card.remove();
 	}
 
 	static #phaseLabel(session) {

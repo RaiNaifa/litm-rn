@@ -219,54 +219,64 @@
 	background-image: url("../../assets/media/paper-dark.webp");
 }
 
-#litm-sacrifice-proposals,
-#litm-roll-approval-requests,
-#litm-camp-notices {
+#litm-notices {
 	position: fixed;
-	left: 12px;
-	bottom: 190px;
-	z-index: 100;
 	display: flex;
-	flex-direction: column;
+	flex-direction: column-reverse;
 	gap: 6px;
-	width: 260px;
+	width: min(280px, 100vw - 24px);
 	pointer-events: none;
-}
 
-.litm--camp-proposal {
-	grid-template-columns: 1fr auto;
-
-	& span {
+	& .litm--sacrifice-proposal {
 		display: grid;
-	}
-	& small {
-		color: color-mix(in srgb, currentColor 65%, transparent);
-	}
-}
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		align-items: center;
+		gap: 6px;
+		padding: 9px 10px;
+		border: 1px solid var(--litm-color-text-heading-ochre);
+		border-radius: 5px;
+		background: #251f1b url("../../assets/media/paper-dark.webp") repeat;
+		color: var(--litm-color-text-accent-creme);
+		box-shadow: 0 3px 10px rgb(0 0 0 / 55%);
+		pointer-events: auto;
 
-.litm--sacrifice-proposal {
-	display: grid;
-	grid-template-columns: 1fr auto auto;
-	align-items: center;
-	gap: 6px;
-	padding: 8px 10px;
-	border: 1px solid var(--litm-color-highlight-border);
-	border-radius: 5px;
-	background: url("../../assets/media/paper.webp") repeat;
-	color: var(--litm-color-text-espresso);
-	box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
-	pointer-events: auto;
+		&[inert] {
+			visibility: hidden;
+			pointer-events: none;
+		}
 
-	& span {
-		font-family: var(--litm-font-text);
-		font-size: var(--font-size-13);
-	}
+		&.litm--camp-proposal {
+			grid-template-columns: minmax(0, 1fr) auto;
 
-	& button {
-		width: 28px;
-		height: 28px;
-		margin: 0;
-		padding: 0;
+			& span {
+				display: grid;
+			}
+
+			& small {
+				opacity: 0.8;
+			}
+		}
+
+		& span {
+			font: var(--font-size-14) / 1.25 var(--litm-font-text);
+			overflow-wrap: anywhere;
+		}
+
+		& button {
+			width: 28px;
+			height: 28px;
+			margin: 0;
+			padding: 0;
+			border: 1px solid var(--litm-color-text-heading-ochre);
+			background: var(--litm-color-text-espresso);
+			color: inherit;
+
+			&:hover,
+			&:focus-visible {
+				background: var(--litm-color-text-heading-ochre);
+				color: var(--litm-color-text-espresso);
+			}
+		}
 	}
 }
 
