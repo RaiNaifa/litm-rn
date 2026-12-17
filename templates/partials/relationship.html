@@ -1,7 +1,7 @@
 <li data-id="{{tag.id}}"
 	class="litm--theme-tag {{#if embedded}}embedded{{/if}}">
 	{{#if embedded}}
-		<button type="button" class="litm--theme-tag-button litm--relationship {{#if (includes @root.helpingTags tag.id 'id')}}litm--theme-helping-tag{{/if}}"
+		<button type="button" class="litm--theme-tag-button litm--relationship"
 			data-id="{{tag.id}}" data-context="tag-menu"
 			{{#if (includes @root.rollTags tag.id 'id')}}data-selected{{/if}}>
 			<span class="tag--name {{#if tag.isScratched}}scratched{{/if}}" data-click="select"

@@ -6,7 +6,6 @@ const MAP_COLLECTION = "__litmMapCollection";
 const storySnapshots = new WeakMap();
 const MEMBERSHIP_ARRAYS = new Set([
 	"actors",
-	"helpingTags",
 	"storyThemeIds",
 	"hiddenActors",
 	"tokenTagVisibility",
@@ -254,7 +253,6 @@ export class SharedStorage {
 				game.settings.get(SYSTEM_ID, "storytags") ?? {
 					tags: [],
 					actors: [],
-					helpingTags: [],
 				},
 			);
 		const id = profileId ?? store.storyProfiles.activeId;
@@ -262,7 +260,7 @@ export class SharedStorage {
 		const result = decodeShared(
 			profile && !profile.deleted
 				? profile.value.data
-				: { tags: [], actors: [], helpingTags: [] },
+				: { tags: [], actors: [] },
 		);
 		storySnapshots.set(result, id);
 		return result;
@@ -331,7 +329,6 @@ export class SharedStorage {
 				game.settings.get(SYSTEM_ID, "storytags") ?? {
 					tags: [],
 					actors: [],
-					helpingTags: [],
 				},
 			);
 			const profiles = copy(

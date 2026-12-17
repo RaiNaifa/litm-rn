@@ -3,7 +3,7 @@
 	<!-- Tags embedded in the character sheet have different functionality -->
 	{{#if embedded}}
 		<!-- Select Tag button -->
-		<button type="button" class="litm--theme-tag-button {{#if (includes @root.helpingTags tag.id 'id')}}litm--theme-helping-tag{{/if}}"
+		<button type="button" class="litm--theme-tag-button"
 			{{#if sortThemeTag}}data-theme-tag-sort="powerTags"{{/if}} data-id="{{tag.id}}" {{#if (includes @root.rollTags tag.id )}}data-selected{{/if}}
 			{{#if (includes @root.burntTags tag.id 'id')}}data-burned{{/if}}
 			{{#if contextMenu}}data-context="tag-menu"{{/if}}>

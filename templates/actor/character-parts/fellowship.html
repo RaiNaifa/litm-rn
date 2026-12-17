@@ -29,7 +29,7 @@
 					</div>
 				{{else}}
 					<button type="button"
-						class="litm--theme-title {{#if (includes @root.helpingTags fellowship.data.system.themeTag.id 'id')}}litm--theme-helping-tag{{/if}}"
+						class="litm--theme-title"
 						data-id="{{fellowship.data.system.themeTag.id}}"
 						{{#if (includes @root.rollTags fellowship.data.system.themeTag.id)}}data-selected{{/if}}
 						>
@@ -55,7 +55,7 @@
 						<div class="litm--theme-weaknesses">
 						{{#each fellowship.data.system.weaknessTags as |tag|}}
 							<button type="button"
-								class="litm--weakness {{#if (includes @root.helpingTags tag.id 'id')}}litm--theme-helping-tag{{/if}}"
+								class="litm--weakness"
 								data-id="{{tag.id}}"
 								{{#if (includes @root.rollTags tag.id)}}data-selected{{/if}}>
 								<span class="litm--weakness-part" data-click="select" data-id="{{tag.id}}">{{tag.name}}</span>

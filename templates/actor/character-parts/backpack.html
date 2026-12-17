@@ -116,7 +116,7 @@
 										<button class="litm--collapse-btn" data-click="toggle-collapse" data-target="{{story.data._id}}">
 											<i class="fas {{#if story.collapsed}}fa-angle-right{{else}}fa-angle-down{{/if}}"></i>
 										</button>
-										<button type="button" class="litm--theme-title {{#if (includes @root.helpingTags story.data.system.themeTag.id 'id')}}litm--theme-helping-tag{{/if}}"
+										<button type="button" class="litm--theme-title"
 											data-id="{{story.data.system.themeTag.id}}" data-context="tag-menu"
 											{{#if (includes @root.rollTags story.data.system.themeTag.id 'id')}}data-selected{{/if}}
 											{{#if (includes @root.burntTags story.data.system.themeTag.id 'id')}}data-burned{{/if}}
@@ -140,7 +140,7 @@
 											{{/each}}
 										</ul>
 										{{#each story.data.system.weakness as |tag|}}
-											<button type="button" class="litm--weakness {{#if (includes @root.helpingTags tag.id 'id')}}litm--theme-helping-tag{{/if}}"
+											<button type="button" class="litm--weakness"
 												data-theme-tag-sort="weaknessTags" data-context="tag-menu"
 												data-id="{{tag.id}}"
 												{{#if (includes @root.rollTags tag.id 'id')}}data-selected{{/if}}>

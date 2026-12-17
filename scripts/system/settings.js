@@ -89,7 +89,6 @@ export class LitmSettings {
 			default: {
 				tags: [],
 				actors: [],
-				helpingTags: [],
 			},
 			onChange: (value) => {
 				StoryProfileSettings.syncActiveProfile(value).catch(() => {});

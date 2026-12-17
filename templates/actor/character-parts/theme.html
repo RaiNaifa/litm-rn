@@ -46,7 +46,7 @@
 							</div>
 						{{else}}
 							<button type="button"
-								class="litm--theme-title {{#if (includes @root.helpingTags item.data.system.themeTag.id 'id')}}litm--theme-helping-tag{{/if}}"
+								class="litm--theme-title"
 								data-id="{{item.data.system.themeTag.id}}" data-context="tag-menu"
 								{{#if (includes @root.rollTags item.data.system.themeTag.id)}}data-selected{{/if}}
 								{{#if (includes @root.burntTags item.data.system.themeTag.id 'id')}}data-burned{{/if}}
@@ -76,7 +76,7 @@
 								<div class="litm--theme-weaknesses">
 								{{#each item.data.system.weaknessTags as |tag|}}
 									<button type="button"
-										class="litm--weakness {{#if (includes @root.helpingTags tag.id 'id')}}litm--theme-helping-tag{{/if}}"
+										class="litm--weakness"
 										data-theme-tag-sort="weaknessTags" data-context="tag-menu"
 										data-id="{{tag.id}}"
 										{{#if (includes @root.rollTags tag.id)}}data-selected{{/if}}>

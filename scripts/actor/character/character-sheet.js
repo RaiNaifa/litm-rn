@@ -19,7 +19,6 @@ import { storyStatuses } from "../../item/storytheme/statuses.js";
 import { reconcileLiveDOM } from "../../mixins/live-dom.js";
 import { toggleRollTag, burnSelection, canBurnSelection, commonSelection } from "../../system/common-roll.js";
 import { createPrivate } from "../../system/private-creation.js";
-import { SharedStorage } from "../../system/shared-storage.js";
 import { ThemeAdvancement } from "../../system/theme-advancement.js";
 import {
 	addOrStackActorStatus,
@@ -320,9 +319,6 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	updateRollSelectionDisplay() {
 		if (!this.rendered || !this.element) return;
 		const { selectedIds, burnedIds } = this.#rollMarkers();
-		const helpingIds = new Set(
-			(SharedStorage.readStoryConfig().helpingTags ?? []).map((tag) => tag.id),
-		);
 		const selector = [
 			".litm--story-tag[data-id]",
 			".litm--theme-title[data-id]",
@@ -337,11 +333,6 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			if (!tagId) continue;
 			element.toggleAttribute("data-selected", selectedIds.has(tagId));
 			element.toggleAttribute("data-burned", burnedIds.has(tagId));
-			if (element.matches(".litm--theme-title, .litm--weakness"))
-				element.classList.toggle(
-					"litm--theme-helping-tag",
-					helpingIds.has(tagId),
-				);
 		}
 	}
 
@@ -361,13 +352,6 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 			...this.system.storyTags.map(mapEffect),
 			...this.system.statuses.map(mapEffect),
 		];
-	}
-
-	get config() {
-		const config = SharedStorage.readStoryConfig();
-		if (!config || foundry.utils.isEmpty(config))
-			return { actors: [], tags: [], selectedTags: [], helpingTags: [] };
-		return { helpingTags: [], ...config };
 	}
 
 	static #onEditImage(_event, target) {
@@ -838,8 +822,6 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		const { selectedIds, burnedIds: burntTagIds } = this.#rollMarkers();
 		context.rollTags = [...selectedIds];
 		context.burntTags = [...burntTagIds].map((id) => ({ id }));
-
-		context.helpingTags = SharedStorage.readStoryConfig()?.helpingTags || [];
 
 		// UI state
 		context.tagsFocused = this.#tagsFocused;
@@ -1927,6 +1909,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
 	/** Add the fellowship recipient picker to a character-owned tag or status menu. */
 	appendRollShareOptions(menu, resolved, close) {
+		if (resolved.kind === "effect") return;
 		if (!this.actor.isOwner || resolved.tag.isScratched) return;
 		const doc = menu.ownerDocument;
 		const share = doc.createElement("div");
@@ -2227,6 +2210,7 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
 	async #shareTagInRoll({ tag, kind }, targetActor) {
 		if (
+			kind === "effect" ||
 			targetActor.type !== "character" ||
 			tag.isScratched ||
 			this.#findCharacterTag(tag.id)?.tag.isScratched
@@ -3323,10 +3307,6 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		container.classList.toggle("litm--collapsed");
 		icon.classList.toggle("fa-angle-down");
 		icon.classList.toggle("fa-angle-right");
-	}
-
-	async setHelpingTags(helpingTags) {
-		await SharedStorage.updateStoryConfig({ helpingTags }, this.config);
 	}
 
 	#onSpecialDragStart(event) {

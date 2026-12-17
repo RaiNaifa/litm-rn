@@ -1396,26 +1396,6 @@
 		left: 50%;
 	}
 
-	& .litm--theme-helping-tag::before {
-		content: "";
-		position: absolute;
-		pointer-events: none;
-		width: 80%;
-		height: calc(5px + 100%);
-		background: url(../../assets/media/brush-green.svg) no-repeat center;
-		background-blend-mode: color;
-		background-size: contain;
-		-webkit-mask: none;
-		mask: none;
-		opacity: 0.8;
-		top: -5px;
-		left: 50%;
-		transform: translateX(-50%);
-	}
-
-	& .litm--relationship.litm--theme-helping-tag::before {
-		width: 100%;
-	}
 	& .litm--relationship {
 		&[data-selected]::before {
 			width: 100%;

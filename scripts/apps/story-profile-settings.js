@@ -29,7 +29,6 @@ export class StoryProfileSettings extends HandlebarsApplicationMixin(
 			game.settings.get("litm-rn", "storytags") || {
 				tags: [],
 				actors: [],
-				helpingTags: [],
 			},
 		);
 		await game.settings.set("litm-rn", "storyProfiles", {
@@ -118,7 +117,7 @@ export class StoryProfileSettings extends HandlebarsApplicationMixin(
 		const profile = {
 			id: foundry.utils.randomID(),
 			name,
-			data: { tags: [], actors: [], helpingTags: [] },
+			data: { tags: [], actors: [] },
 		};
 		await SharedStorage.updateSetting(
 			"storyProfiles",

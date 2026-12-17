@@ -11,7 +11,6 @@ import {
 	pruneConflicts,
 	setCommonState,
 } from "./common-roll.js";
-import { SharedStorage } from "./shared-storage.js";
 const { fromUuid } = foundry.utils;
 
 export class Sockets {
@@ -887,21 +886,6 @@ export class Sockets {
 			ui.notifications.info(
 				game.i18n.format("Litm.ui.player-skipped-moderation", { name }),
 			);
-		});
-
-		// Sockets.on ?
-		game.socket.on("system.litm-rn", async (data) => {
-			if (
-				data.app === "helping-tags" &&
-				data.type === "update" &&
-				game.user.isGM
-			) {
-				const config = SharedStorage.readStoryConfig() || {};
-				await SharedStorage.updateStoryConfig(
-					{ helpingTags: data.helpingTags },
-					config,
-				);
-			}
 		});
 	}
 }
