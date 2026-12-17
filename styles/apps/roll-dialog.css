@@ -1414,6 +1414,16 @@ body.theme-dark .litm.litm--roll {
 
 		&:has(> .litm--tag-toggle) {
 			height: 20px;
+			padding-left: calc(var(--litm-space-1) + 3px);
+
+			&[data-gm-selection] {
+				box-shadow: inset 3px 0 0 #ed4b41;
+
+				&.litm--private::before {
+					left: 3px;
+					border-left: 0;
+				}
+			}
 		}
 
 		& .litm--tag-control,

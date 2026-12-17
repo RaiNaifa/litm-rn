@@ -7,7 +7,7 @@
   {{#if (lookup @root.commonTags (concat ref ":" tag.id))}}data-selected="common"{{else if (lookup @root.playerRollSelMap (concat ref ":" tag.id))}}data-selected{{/if}}
   {{#if (eq (lookup @root.playerRollSelMap (concat ref ":" tag.id)) "burned")}}data-burned{{/if}}
   {{#if @root.isGM}}draggable="true"{{/if}}
-  data-tooltip="{{tag.name}}{{#if tag.value}} ({{tag.value}}){{/if}}{{#if (lookup @root.commonTags (concat ref ':' tag.id))}}<br><span class='litm--gm-key'></span> – {{localize 'Litm.ui.gm-choice'}}{{/if}}">
+  data-tooltip="{{tag.name}}{{#if tag.value}} ({{tag.value}}){{/if}}{{#if (lookup @root.commonTags (concat ref ':' tag.id))}}<br><span class='litm--gm-key'></span> {{localize 'Litm.ui.gm-choice'}}{{/if}}">
   <div class="litm--tm-tag-visual">
   <div class="litm--tm-tag-inner">
     {{litmRollDirection ref tag.id tag.type tag.isHindering}}

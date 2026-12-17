@@ -1,5 +1,5 @@
-/* GM selection and its matching sample in the Foundry tooltip. */
-:is([data-gm-selection], .litm--tm-tag-item[data-selected="common"], .litm--tag-item[data-selected="common"], .litm--gm-key) {
+/* GM selection. */
+:is(.litm--tm-tag-item[data-selected="common"], .litm--tag-item[data-selected="common"]) {
 	outline: 2px solid var(--litm-color-common-selection, #ac3029);
 	outline-offset: -1px;
 	box-shadow: 0 0 5px 1px rgb(240 65 44 / 50%), inset 0 0 0 1px var(--litm-color-common-selection, #ac3029);
@@ -7,10 +7,11 @@
 
 .litm--gm-key {
 	display: inline-block;
-	width: 12px;
-	height: 12px;
-	margin: 5px 2px 0;
-	vertical-align: -1px;
+	width: 3px;
+	height: 1em;
+	margin-top: 5px;
+	vertical-align: -0.15em;
+	background: #ed4b41;
 }
 
 .litm--tm-tag-inner {

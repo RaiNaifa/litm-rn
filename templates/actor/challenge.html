@@ -48,7 +48,7 @@
 	{{#if tag.flags.litm-rn.type}}
 		<li
 			class="litm--tag-item litm--tm-tag-{{tag.flags.litm-rn.type}}{{#if (eq tag.flags.litm-rn.type 'might')}} litm--tm-might-val-{{#if (eq tag.flags.litm-rn.value 0)}}origin{{else if (eq tag.flags.litm-rn.value 6)}}greatness{{else}}adventure{{/if}}{{/if}}{{#if tag.flags.litm-rn.isPrivate}} litm--tm-private{{/if}}{{#if tag.flags.litm-rn.isHindering}} litm--tm-hindering{{/if}}{{#if tag.flags.litm-rn.isCrispy}} litm--tm-crispy{{/if}}{{#if (and @root.isGM (lookup @root.rollSelMap tag._id))}} litm--tag-roll-selected{{/if}}"
-			{{#if (lookup @root.commonTags tag._id)}}data-selected="common" data-tooltip="{{tag.name}}<br><span class='litm--gm-key'></span> – {{localize 'Litm.ui.gm-choice'}}"{{else if (lookup @root.playerTags tag._id)}}data-selected{{/if}} {{#if (eq (lookup @root.playerTags tag._id) "burned")}}data-burned{{/if}} data-tag-id="{{tag._id}}" data-id="{{tag._id}}"
+			{{#if (lookup @root.commonTags tag._id)}}data-selected="common" data-tooltip="{{tag.name}}<br><span class='litm--gm-key'></span> {{localize 'Litm.ui.gm-choice'}}"{{else if (lookup @root.playerTags tag._id)}}data-selected{{/if}} {{#if (eq (lookup @root.playerTags tag._id) "burned")}}data-burned{{/if}} data-tag-id="{{tag._id}}" data-id="{{tag._id}}"
 			data-ref="{{source}}" data-context-entity="{{tag.flags.litm-rn.type}}">
 			<div class="litm--tm-tag-visual">
 			<div class="litm--tm-tag-inner">
