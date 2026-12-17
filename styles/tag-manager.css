@@ -1789,8 +1789,8 @@ body.theme-dark .application.litm--story-profile-settings {
 	display: none !important;
 }
 .litm--tag-ribbon .litm--ribbon-portrait {
-	width: 32px;
-	height: 32px;
+	width: 40px;
+	height: 40px;
 	padding: 0;
 	overflow: hidden;
 }
