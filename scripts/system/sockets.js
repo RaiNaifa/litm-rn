@@ -1,4 +1,3 @@
-import { noticeStack } from "./notice-stack.js";
 import {
 	executeRoteAutomation,
 	getApprovedRoteExecution,
@@ -13,6 +12,7 @@ import {
 	saveDirection,
 	setCommonState,
 } from "./common-roll.js";
+import { noticeStack } from "./notice-stack.js";
 const { fromUuid } = foundry.utils;
 
 export class Sockets {
@@ -757,8 +757,13 @@ export class Sockets {
 		Sockets.on("setRollDirection", async ({ data, senderId }) => {
 			if (game.users.activeGM?.id !== game.user.id) return;
 			const sender = game.users.get(senderId);
-			if (!sender?.active || typeof data?.source !== "string" ||
-				typeof data.id !== "string" || !["positive", "negative"].includes(data.state)) return;
+			if (
+				!sender?.active ||
+				typeof data?.source !== "string" ||
+				typeof data.id !== "string" ||
+				!["positive", "negative"].includes(data.state)
+			)
+				return;
 			await saveDirection(data, sender);
 		});
 		Sockets.on("editCommonRoll", ({ data, senderId }) => {

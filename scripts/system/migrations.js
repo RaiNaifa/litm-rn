@@ -45,7 +45,8 @@ export class WorldMigrations {
 			// Preserve references to actors that failed to initialize.
 			try {
 				await removeFellowshipMembers(
-					(id) => !game.actors.has(id) && !game.actors.invalidDocumentIds?.has(id),
+					(id) =>
+						!game.actors.has(id) && !game.actors.invalidDocumentIds?.has(id),
 				);
 				await resolveFellowshipConflicts();
 			} catch (cause) {

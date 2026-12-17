@@ -7,7 +7,11 @@ import { PromiseFulfillmentApp } from "../../apps/promise-fulfillment.js";
 import { ThemeAdvancementApp } from "../../apps/theme-advancement.js";
 import { bindBackpackSorting } from "../../components/backpack-sorting.js";
 import { bindNoticedTagSorting } from "../../components/noticed-tag-sorting.js";
-import { actorDropData, backpackEffectTransferType, writeTagDragData } from "../../components/tag-drag-data.js";
+import {
+	actorDropData,
+	backpackEffectTransferType,
+	writeTagDragData,
+} from "../../components/tag-drag-data.js";
 import { bindThemeTagSorting } from "../../components/theme-tag-sorting.js";
 import { cloneCollection } from "../../data/keyed-collections.js";
 import {
@@ -17,7 +21,12 @@ import {
 } from "../../item/rote/rote-links.js";
 import { storyStatuses } from "../../item/storytheme/statuses.js";
 import { reconcileLiveDOM } from "../../mixins/live-dom.js";
-import { toggleRollTag, burnSelection, canBurnSelection, commonSelection } from "../../system/common-roll.js";
+import {
+	burnSelection,
+	canBurnSelection,
+	commonSelection,
+	toggleRollTag,
+} from "../../system/common-roll.js";
 import { createPrivate } from "../../system/private-creation.js";
 import { ThemeAdvancement } from "../../system/theme-advancement.js";
 import {
@@ -248,7 +257,12 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				event.dataTransfer?.getData("text/plain") || "null",
 			);
 			this.#draggedEffectType = ["tag", "status"].includes(data?.type)
-				? (data.sourceActorUuid === this.actor.uuid && data.type === "tag" && data.sourceTagId && this.actor.effects.has(data.sourceTagId) ? "own-effect" : data.type)
+				? data.sourceActorUuid === this.actor.uuid &&
+					data.type === "tag" &&
+					data.sourceTagId &&
+					this.actor.effects.has(data.sourceTagId)
+					? "own-effect"
+					: data.type
 				: null;
 		} catch {
 			this.#draggedEffectType = null;
@@ -308,7 +322,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				if (state === "burned") burnedIds.add(id);
 			}
 		};
-		for (const tags of game.litm?.rollSelection?.get(this.actor.id)?.values() ?? []) collect(tags);
+		for (const tags of game.litm?.rollSelection?.get(this.actor.id)?.values() ??
+			[])
+			collect(tags);
 		const common = commonSelection();
 		collect(common.get(this.actor.uuid));
 		collect(common.get("fellowship"));
@@ -966,21 +982,43 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		bindThemeTagSorting(form, this.actor, this.#renderListeners.signal);
 		bindBackpackSorting(form, this.actor, this.#renderListeners.signal);
 		if (this.actor.isOwner) {
-			for (const row of form.querySelectorAll('[data-context="tag-menu"], [data-context="story-status-menu"]')) {
-				if (row.closest("[data-bag-sort], [data-theme-tag-sort]") || row.querySelector('[contenteditable="true"]')) continue;
+			for (const row of form.querySelectorAll(
+				'[data-context="tag-menu"], [data-context="story-status-menu"]',
+			)) {
+				if (
+					row.closest("[data-bag-sort], [data-theme-tag-sort]") ||
+					row.querySelector('[contenteditable="true"]')
+				)
+					continue;
 				row.draggable = true;
-				row.addEventListener("dragstart", event => {
-					if (event.target.isContentEditable) return;
-					const tag = row.dataset.context === "story-status-menu"
-						? storyStatuses(this.items.get(row.dataset.storyItem)).find(status => status.id === row.dataset.id)
-						: this.#findCharacterTag(row.dataset.id)?.tag;
-					if (!tag) return;
-					writeTagDragData(event, tag, { sourceActorUuid: this.actor.uuid, sourceTagId: tag.id });
-					if (row.closest(".litm--character-story-tags") && this.#isBackpackEffect(tag)) {
-						event.dataTransfer.setData(backpackEffectTransferType(this.actor), tag.id);
-						this.#draggedEffectType = "own-effect";
-					}
-				}, { signal: this.#renderListeners.signal });
+				row.addEventListener(
+					"dragstart",
+					(event) => {
+						if (event.target.isContentEditable) return;
+						const tag =
+							row.dataset.context === "story-status-menu"
+								? storyStatuses(this.items.get(row.dataset.storyItem)).find(
+										(status) => status.id === row.dataset.id,
+									)
+								: this.#findCharacterTag(row.dataset.id)?.tag;
+						if (!tag) return;
+						writeTagDragData(event, tag, {
+							sourceActorUuid: this.actor.uuid,
+							sourceTagId: tag.id,
+						});
+						if (
+							row.closest(".litm--character-story-tags") &&
+							this.#isBackpackEffect(tag)
+						) {
+							event.dataTransfer.setData(
+								backpackEffectTransferType(this.actor),
+								tag.id,
+							);
+							this.#draggedEffectType = "own-effect";
+						}
+					},
+					{ signal: this.#renderListeners.signal },
+				);
 			}
 		}
 		if (this.#tagContextMenu && this.#tagContextSourceId) {
@@ -1390,7 +1428,9 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 		}
 
 		if (data.sourceActorUuid === this.actor.uuid) {
-			const backpack = dragEvent.target.closest(".litm--character-backpack-card:not(.litm--character-notes-card)");
+			const backpack = dragEvent.target.closest(
+				".litm--character-backpack-card:not(.litm--character-notes-card)",
+			);
 			if (backpack && data.sourceTagId && this.actor.isOwner) {
 				const resolved = this.#findCharacterTag(data.sourceTagId);
 				if (resolved?.kind === "effect" && !resolved.tag.ownerType)
@@ -1493,7 +1533,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	#onBackpackTagDragOver(event) {
 		if (!["tag", "own-effect"].includes(this.#draggedEffectType)) return;
 		event.preventDefault();
-		event.dataTransfer.dropEffect = this.#draggedEffectType === "own-effect" ? "move" : "copy";
+		event.dataTransfer.dropEffect =
+			this.#draggedEffectType === "own-effect" ? "move" : "copy";
 		event.currentTarget.classList.add("litm--tag-drop-target");
 	}
 
@@ -1514,7 +1555,8 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	async _onDropItem(event, item) {
 		if (!["fellowship", "story"].includes(item.type)) return;
 
-		if (item.parent?.uuid === this.actor.uuid) return this._onSortItem(event, item);
+		if (item.parent?.uuid === this.actor.uuid)
+			return this._onSortItem(event, item);
 
 		if (item.type === "fellowship") {
 			return ui.notifications.warn(
@@ -1527,7 +1569,12 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
 	/** Copy a Story Theme dropped on the character or their token, including linked rotes. */
 	async copyStoryTheme(item) {
-		if (!this.actor.isOwner || item?.type !== "story" || item.parent?.uuid === this.actor.uuid) return;
+		if (
+			!this.actor.isOwner ||
+			item?.type !== "story" ||
+			item.parent?.uuid === this.actor.uuid
+		)
+			return;
 		const itemData = item.toObject();
 		itemData.system = item.system.toObject();
 		delete itemData._id;
@@ -2121,7 +2168,11 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 				addOption(t("Litm.ui.open-story-theme"), "fa-solid fa-book-open", () =>
 					resolved.story?.sheet.render({ force: true }),
 				);
-			if (resolved.kind === "story-title" && this.actor.isOwner && trigger.closest(".litm--backpack-story-item"))
+			if (
+				resolved.kind === "story-title" &&
+				this.actor.isOwner &&
+				trigger.closest(".litm--backpack-story-item")
+			)
 				addOption(
 					t("Litm.ui.remove-story-theme"),
 					"fa-solid fa-trash",
@@ -2349,13 +2400,14 @@ export class CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 	async #moveEffectTagToBackpack({ tag }) {
 		if (!this.#isBackpackEffect(tag)) return;
 		const tags = cloneCollection(this.system.backpackTags ?? []);
-		if (!tags.some(entry => entry.id === tag.id)) tags.push({
-			id: tag.id,
-			name: tag.name,
-			type: "backpack",
-			isScratched: tag.isScratched ?? false,
-			isPrivate: tag.isPrivate ?? false,
-		});
+		if (!tags.some((entry) => entry.id === tag.id))
+			tags.push({
+				id: tag.id,
+				name: tag.name,
+				type: "backpack",
+				isScratched: tag.isScratched ?? false,
+				isPrivate: tag.isPrivate ?? false,
+			});
 		await this.actor.update(
 			{ "system.backpackTags": tags },
 			{ validate: false, render: false },

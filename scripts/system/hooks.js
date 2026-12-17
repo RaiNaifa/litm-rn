@@ -1,5 +1,8 @@
-import { actorDropData, writeTagDragData } from "../components/tag-drag-data.js";
 import { TokenTooltip } from "../apps/token-tooltip.js";
+import {
+	actorDropData,
+	writeTagDragData,
+} from "../components/tag-drag-data.js";
 import { decodeCollectionData } from "../data/keyed-collections.js";
 import {
 	changesLinkedWorldTagName,
@@ -12,8 +15,8 @@ import { info } from "../logger.js";
 import {
 	dispatch,
 	isFellowshipMember,
-	localize as t,
 	removeFellowshipMembers,
+	localize as t,
 } from "../utils.js";
 import { EMBEDDED_ONLY, THEME_SLOT_COUNT } from "./constants.js";
 import { DEFAULT_ITEM_ICONS } from "./item-icons.js";
@@ -110,7 +113,8 @@ export class LitmHooks {
 				actor.isToken ||
 				actor.parent ||
 				game.users.activeGM?.id !== game.user.id
-			) return;
+			)
+				return;
 			removeFellowshipMembers((id) => id === actor.id).catch(console.error);
 			const updates = [];
 			for (const hero of game.actors) {
@@ -122,7 +126,9 @@ export class LitmHooks {
 					updates.push({ _id: hero.id, "system.relationships": relationships });
 			}
 			if (updates.length)
-				CONFIG.Actor.documentClass.updateDocuments(updates).catch(console.error);
+				CONFIG.Actor.documentClass
+					.updateDocuments(updates)
+					.catch(console.error);
 		});
 	}
 
@@ -136,7 +142,9 @@ export class LitmHooks {
 			)
 				return;
 			if (game.settings.get("litm-rn", "selectedFellowship") === item.id)
-				game.settings.set("litm-rn", "selectedFellowship", "").catch(console.error);
+				game.settings
+					.set("litm-rn", "selectedFellowship", "")
+					.catch(console.error);
 			const updates = game.actors
 				.filter(
 					(actor) =>
@@ -911,17 +919,32 @@ export class LitmHooks {
 
 	static #listenToTagDragTransfer() {
 		Hooks.on("ready", () => {
-			document.addEventListener("dragenter", event => {
-				if (event.dataTransfer?.types.includes("application/x-litm-tag") &&
-					event.target.closest?.("#board, .litm--character, .litm--challenge, .litm--ribbon-tags, [data-tag-id], [data-sort-noticed]")) {
+			document.addEventListener("dragenter", (event) => {
+				if (
+					event.dataTransfer?.types.includes("application/x-litm-tag") &&
+					event.target.closest?.(
+						"#board, .litm--character, .litm--challenge, .litm--ribbon-tags, [data-tag-id], [data-sort-noticed]",
+					)
+				) {
 					event.preventDefault();
 				}
 			});
 			document.addEventListener("dragstart", (event) => {
-				const origin = event.target.closest ? event.target : event.target.parentElement;
-				if (!origin || event.dataTransfer.getData("text/plain").startsWith('{"')) return;
-				const target = origin.closest(".litm--special-link-name, .litm--tag, .litm--status, .litm--might")
-					?? origin.closest("[data-sort-noticed]")?.querySelector(".litm--tag, .litm--status, .litm--might");
+				const origin = event.target.closest
+					? event.target
+					: event.target.parentElement;
+				if (
+					!origin ||
+					event.dataTransfer.getData("text/plain").startsWith('{"')
+				)
+					return;
+				const target =
+					origin.closest(
+						".litm--special-link-name, .litm--tag, .litm--status, .litm--might",
+					) ??
+					origin
+						.closest("[data-sort-noticed]")
+						?.querySelector(".litm--tag, .litm--status, .litm--might");
 				if (!target) return;
 				const specialLinkName = target.closest(".litm--special-link-name");
 				if (specialLinkName) {
@@ -953,16 +976,29 @@ export class LitmHooks {
 					target.classList.contains("litm--status")
 				) {
 					if (target.classList.contains("litm--tag")) {
-						const type = target.dataset.enrichedTagType === "weaknessTag" ? "weaknessTag" : "tag";
+						const type =
+							target.dataset.enrichedTagType === "weaknessTag"
+								? "weaknessTag"
+								: "tag";
 						writeTagDragData(event, { name: text, type }, journeySource);
 					} else {
 						const suffix = text.match(/-(\d+)$/u);
 						const value = Number(target.dataset.statusTier ?? suffix?.[1] ?? 0);
-						const name = target.dataset.tagName ?? (suffix ? text.slice(0, suffix.index) : text);
-						writeTagDragData(event, {
-							name, type: "status", value,
-							values: Array.from({ length: 6 }, (_, index) => index + 1 === value ? value : null),
-						}, journeySource);
+						const name =
+							target.dataset.tagName ??
+							(suffix ? text.slice(0, suffix.index) : text);
+						writeTagDragData(
+							event,
+							{
+								name,
+								type: "status",
+								value,
+								values: Array.from({ length: 6 }, (_, index) =>
+									index + 1 === value ? value : null,
+								),
+							},
+							journeySource,
+						);
 					}
 				} else if (target.classList.contains("litm--might")) {
 					const matches = `{${text}}`.matchAll(
@@ -1120,10 +1156,21 @@ export class LitmHooks {
 				valuesLevel > 0 || !Number.isFinite(rawValue)
 					? valuesLevel
 					: Math.max(0, Math.min(6, Math.trunc(rawValue)));
-			return { name, type: "status", value, sourceActorUuid: data.sourceActorUuid };
+			return {
+				name,
+				type: "status",
+				value,
+				sourceActorUuid: data.sourceActorUuid,
+			};
 		}
 		if (["tag", "weaknessTag", "powerTag", "themeTag"].includes(data.type)) {
-			return { name, type: "tag", value: null, isHindering: data.isHindering, sourceActorUuid: data.sourceActorUuid };
+			return {
+				name,
+				type: "tag",
+				value: null,
+				isHindering: data.isHindering,
+				sourceActorUuid: data.sourceActorUuid,
+			};
 		}
 		return null;
 	}
@@ -1158,7 +1205,8 @@ export class LitmHooks {
 				const item = await CONFIG.Item.documentClass.fromDropData(data);
 				if (item?.type !== "story") return;
 				for (const actor of actors) {
-					if (actor.type === "character") await actor.sheet.copyStoryTheme?.(item);
+					if (actor.type === "character")
+						await actor.sheet.copyStoryTheme?.(item);
 				}
 				return;
 			}
@@ -1212,40 +1260,34 @@ export class LitmHooks {
 			if (parsed.value > 0 && freeIndex !== -1)
 				values[freeIndex] = freeIndex + 1;
 			const value = values.findLastIndex(Boolean) + 1;
-			await actor.updateEmbeddedDocuments(
-				"ActiveEffect",
-				[
-					{
-						_id: existing.id,
-						"flags.litm-rn.value": value,
-						"flags.litm-rn.values": values,
-					},
-				],
-			);
+			await actor.updateEmbeddedDocuments("ActiveEffect", [
+				{
+					_id: existing.id,
+					"flags.litm-rn.value": value,
+					"flags.litm-rn.values": values,
+				},
+			]);
 			return;
 		}
-		await actor.createEmbeddedDocuments(
-			"ActiveEffect",
-			[
-				{
-					name: parsed.name,
-					flags: {
-						["litm-rn"]: {
-							type: parsed.type,
-							value: parsed.type === "status" ? parsed.value : undefined,
-							values:
-								parsed.type === "status"
-									? LitmHooks.#makeTokenHudStatusValues(parsed.value)
-									: undefined,
-							isScratched: false,
-							isHindering: parsed.isHindering ?? false,
-							isCrispy: false,
-							isPrivate: createPrivate(event),
-						},
+		await actor.createEmbeddedDocuments("ActiveEffect", [
+			{
+				name: parsed.name,
+				flags: {
+					["litm-rn"]: {
+						type: parsed.type,
+						value: parsed.type === "status" ? parsed.value : undefined,
+						values:
+							parsed.type === "status"
+								? LitmHooks.#makeTokenHudStatusValues(parsed.value)
+								: undefined,
+						isScratched: false,
+						isHindering: parsed.isHindering ?? false,
+						isCrispy: false,
+						isPrivate: createPrivate(event),
 					},
 				},
-			],
-		);
+			},
+		]);
 	}
 
 	static #getCommonTokenHudEffects(actors) {

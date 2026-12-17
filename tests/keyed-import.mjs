@@ -634,7 +634,9 @@ for (const { documentName, data } of fixtures) {
 		input.system.themebookAnswers[0].tagId = input.system.powerTags[0].id;
 	const source = new Doc(input);
 	if (["character", "fellowship"].includes(data.type)) {
-		source.updateSource({ "flags.litm-rn.groupRollRequest": { id: "pending" } });
+		source.updateSource({
+			"flags.litm-rn.groupRollRequest": { id: "pending" },
+		});
 	}
 	const originalSource = structuredClone(source._source);
 	if (data.type === "character") {
@@ -652,7 +654,8 @@ for (const { documentName, data } of fixtures) {
 		const previous = game.actors.get(other);
 		game.actors.set(other, { id: other });
 		game.items.set(fellowship.id, fellowship);
-		game.items.find = (predicate) => Array.from(game.items.values()).find(predicate);
+		game.items.find = (predicate) =>
+			Array.from(game.items.values()).find(predicate);
 		assert.equal(source.system.fellowRelationships.length, 1);
 		fellowship.system.members.pop();
 		assert.equal(source.system.fellowRelationships.length, 0);
@@ -987,7 +990,9 @@ await assert.rejects(
 	/type/,
 );
 assert.deepEqual(linkedSource._source, sourceBeforeRejectedWrite);
-const storyId = linkedSource._source.items.find((item) => item.type === "story")._id;
+const storyId = linkedSource._source.items.find(
+	(item) => item.type === "story",
+)._id;
 await Actor._preUpdateOperation(
 	[linkedSource],
 	{

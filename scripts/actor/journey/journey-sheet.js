@@ -4,7 +4,12 @@ import {
 } from "../../apps/theme-content-background.js";
 import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
-import { toggleRollTag, burnSelection, canBurnSelection, commonSelection } from "../../system/common-roll.js";
+import {
+	burnSelection,
+	canBurnSelection,
+	commonSelection,
+	toggleRollTag,
+} from "../../system/common-roll.js";
 import { createPrivate } from "../../system/private-creation.js";
 import { SharedStorage } from "../../system/shared-storage.js";
 import { confirmDelete, localize as t } from "../../utils.js";
@@ -156,11 +161,17 @@ export class JourneySheet extends HandlebarsApplicationMixin(
 				}
 			}
 		}
-		context.playerTags = game.user.isGM ? {} : Object.fromEntries(
-			game.litm?.rollSelection?.get(game.user.character?.id)?.get(this.document.uuid) ?? [],
-		);
+		context.playerTags = game.user.isGM
+			? {}
+			: Object.fromEntries(
+					game.litm?.rollSelection
+						?.get(game.user.character?.id)
+						?.get(this.document.uuid) ?? [],
+				);
 		context.commonTags = Object.fromEntries(
-			[...(commonSelection().get(this.document.uuid)?.keys() ?? [])].map(id => [id, true]),
+			[...(commonSelection().get(this.document.uuid)?.keys() ?? [])].map(
+				(id) => [id, true],
+			),
 		);
 		context.rollSelMap = rollSelMap;
 		context.items = await Promise.all(

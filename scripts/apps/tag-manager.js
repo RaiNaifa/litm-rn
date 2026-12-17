@@ -5,11 +5,11 @@ import {
 	storyStatuses,
 } from "../item/storytheme/statuses.js";
 import {
-	commonSelection,
-	toggleRollTag,
-	canBurnSelection,
 	burnSelection,
+	canBurnSelection,
+	commonSelection,
 	commonState,
+	toggleRollTag,
 } from "../system/common-roll.js";
 import { createPrivate } from "../system/private-creation.js";
 import {
@@ -1841,7 +1841,8 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			!tag.isScratched;
 		const playerActorId = !game.user.isGM ? game.user.character?.id : null;
 		const selectionRef = this.#rollSelectionRef(ref);
-		const unavailable = playerActorId && !canBurnSelection(playerActorId, selectionRef, id);
+		const unavailable =
+			playerActorId && !canBurnSelection(playerActorId, selectionRef, id);
 		if (readonly && (!isBurnableTag || unavailable)) return;
 		const actor = !["story", "scene"].includes(ref)
 			? this.#resolveActor(ref)
@@ -1937,7 +1938,11 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				() => this.#closeTagContextMenu(),
 			);
 		}
-		if (!theme && game.user.isGM && ["status", "tag", "might"].includes(tag.type)) {
+		if (
+			!theme &&
+			game.user.isGM &&
+			["status", "tag", "might"].includes(tag.type)
+		) {
 			const limitId =
 				trigger.closest("[data-limit-id]")?.dataset.limitId ??
 				this.#findSourceLimit(ref, id)?.id;
@@ -3081,7 +3086,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		if (changed) this.render();
 	}
 
-	async "player-select"(event, target, { ref, id }, actorTag = null, rollActor = null) {
+	async "player-select"(
+		event,
+		target,
+		{ ref, id },
+		actorTag = null,
+		rollActor = null,
+	) {
 		if (
 			game.user.isGM ||
 			!(rollActor ?? game.user.character) ||
@@ -3095,16 +3106,21 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		if (!tag && ref.startsWith("story-theme-")) {
 			const item = resolveStoryTheme(ref);
 			if (item && this.#storyConfig.storyThemeIds?.includes(item.id)) {
-				tag = storyStatuses(item).find(entry => entry.id === id) ??
-					item.system.allTags.find(entry => entry.id === id && !entry.isPrivate);
+				tag =
+					storyStatuses(item).find((entry) => entry.id === id) ??
+					item.system.allTags.find(
+						(entry) => entry.id === id && !entry.isPrivate,
+					);
 			}
 		}
 		if (!tag || tag.type === "limit") return;
 		if (tag.isScratched) return;
 		return toggleRollTag({
 			rollActor,
-			ref: this.#rollSelectionRef(ref), tagId: id,
-			tagType: target.closest("[data-tag-type]")?.dataset.tagType || tag.type, isHindering: tag.isHindering,
+			ref: this.#rollSelectionRef(ref),
+			tagId: id,
+			tagType: target.closest("[data-tag-type]")?.dataset.tagType || tag.type,
+			isHindering: tag.isHindering,
 		});
 	}
 
@@ -3363,7 +3379,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			isScratched: false,
 		};
 		if (["tag", "status"].includes(dragData.type)) {
-			writeTagDragData(event, dragData, { sourceActorUuid: ref, sourceTagId: tagId });
+			writeTagDragData(event, dragData, {
+				sourceActorUuid: ref,
+				sourceTagId: tagId,
+			});
 		} else {
 			event.dataTransfer.setData("text/plain", JSON.stringify(dragData));
 			event.dataTransfer.effectAllowed = "copy";
@@ -3383,10 +3402,16 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 	};
 
 	#clearDragHighlights(event, ended = false) {
-		const classes = ["litm--tm-drag-over", "litm--tm-drag-over-before", "litm--tm-drag-over-after"];
+		const classes = [
+			"litm--tm-drag-over",
+			"litm--tm-drag-over-before",
+			"litm--tm-drag-over-after",
+		];
 		if (ended) classes.push("litm--tm-dragging");
 		const selector = classes.map((name) => `.${name}`).join(", ");
-		for (const element of event.target.ownerDocument.querySelectorAll(selector)) {
+		for (const element of event.target.ownerDocument.querySelectorAll(
+			selector,
+		)) {
 			element.classList.remove(...classes);
 		}
 	}
@@ -3564,9 +3589,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 			)
 				return;
 			if (ribbonActor && !targetRow) {
-				if (!ribbonActor.matches(".hud-effects") || internalData.ref !== ribbonActor.dataset.ref)
+				if (
+					!ribbonActor.matches(".hud-effects") ||
+					internalData.ref !== ribbonActor.dataset.ref
+				)
 					internalData = null;
-			} else if (internalData.ref !== (targetRow?.dataset.ref ?? sectionName)) return;
+			} else if (internalData.ref !== (targetRow?.dataset.ref ?? sectionName))
+				return;
 		}
 
 		// Actor drops: always go to story tag actors
@@ -3692,8 +3721,13 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		const hud = event.target.closest(".hud-effects");
 		if (hud && internalData.tagType === "limit") {
 			if (limitWrapper && limitWrapper.dataset.limitId !== sourceId) {
-				await this.#reorderTag(sourceRef, sourceId, sourceRef, limitWrapper.dataset.limitId,
-					this.#dropBefore(event, limitWrapper));
+				await this.#reorderTag(
+					sourceRef,
+					sourceId,
+					sourceRef,
+					limitWrapper.dataset.limitId,
+					this.#dropBefore(event, limitWrapper),
+				);
 			}
 			return;
 		}
@@ -3952,11 +3986,17 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 		} else {
 			const actor = this.#resolveActor(ref);
 			if (!actor || !actor.isOwner) return;
-			const limit = this.#buildActorTags(actor).find((tag) => tag.type === "limit" && tag.id === limitId);
+			const limit = this.#buildActorTags(actor).find(
+				(tag) => tag.type === "limit" && tag.id === limitId,
+			);
 			if (!limit) return;
 			const tags = [limit, ...(limit.containedStatuses ?? [])];
 			const statusIds = reorderInStatusIds(tags, 0);
-			if (statusIds) await this.#toggleTag(ref, limitId, (current) => ({ ...current, statusIds }));
+			if (statusIds)
+				await this.#toggleTag(ref, limitId, (current) => ({
+					...current,
+					statusIds,
+				}));
 		}
 	}
 
@@ -4305,7 +4345,10 @@ export class TagManager extends HandlebarsApplicationMixin(AbstractSidebarTab) {
 				if (targetIndex < 0) return;
 				const limits = [...actor.system.limits];
 				const [limit] = limits.splice(limitIndex, 1);
-				const index = targetIndex - Number(limitIndex < targetIndex) + Number(!insertBefore);
+				const index =
+					targetIndex -
+					Number(limitIndex < targetIndex) +
+					Number(!insertBefore);
 				limits.splice(index, 0, limit);
 				await actor.update({ "system.limits": limits });
 				return;

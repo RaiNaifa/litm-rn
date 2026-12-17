@@ -1516,7 +1516,6 @@ body.theme-dark .application.litm--story-profile-settings {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-
 	}
 
 	& .hud-effects {

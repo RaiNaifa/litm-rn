@@ -4,18 +4,33 @@ const maxVisible = 5;
 
 function layout(stack, force = false) {
 	const players = document.getElementById("players");
-	const rect = players?.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+	const rect = players?.checkVisibility({
+		opacityProperty: true,
+		visibilityProperty: true,
+	})
 		? players.getBoundingClientRect()
 		: null;
-	const anchored = rect?.height && rect.width && rect.top > 0 &&
-		rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth;
+	const anchored =
+		rect?.height &&
+		rect.width &&
+		rect.top > 0 &&
+		rect.top < innerHeight &&
+		rect.right > 0 &&
+		rect.left < innerWidth;
 	const bottom = anchored ? innerHeight - rect.top + gap : margin;
-	const left = anchored ? Math.min(rect.left, innerWidth - stack.offsetWidth - margin) : margin;
+	const left = anchored
+		? Math.min(rect.left, innerWidth - stack.offsetWidth - margin)
+		: margin;
 	const x = `${Math.max(margin, left)}px`;
 	const y = `${bottom}px`;
 	if (stack.style.left !== x) stack.style.left = x;
 	const available = innerHeight - bottom - margin;
-	if (!force && stack.style.bottom === y && stack.dataset.available === String(available)) return;
+	if (
+		!force &&
+		stack.style.bottom === y &&
+		stack.dataset.available === String(available)
+	)
+		return;
 	stack.style.bottom = y;
 	stack.dataset.available = String(available);
 
@@ -41,7 +56,10 @@ export function noticeStack() {
 
 	const update = () => layout(stack);
 	const resize = new ResizeObserver((entries) => {
-		layout(stack, entries.some(({ target }) => target === stack));
+		layout(
+			stack,
+			entries.some(({ target }) => target === stack),
+		);
 	});
 	resize.observe(stack);
 	window.addEventListener("resize", update);
@@ -50,8 +68,10 @@ export function noticeStack() {
 	let players;
 	const visibility = new MutationObserver(update);
 	const structure = new MutationObserver(() => {
-		if (players !== document.getElementById("players") ||
-			parents.some((node, i) => node.parentElement !== (parents[i + 1] ?? null))) {
+		if (
+			players !== document.getElementById("players") ||
+			parents.some((node, i) => node.parentElement !== (parents[i + 1] ?? null))
+		) {
 			bindPlayers();
 		}
 	});
@@ -67,8 +87,11 @@ export function noticeStack() {
 			resize.observe(players);
 			for (let node = players; node; node = node.parentElement) {
 				parents.push(node);
-				visibility.observe(node, { attributeFilter: ["class", "style", "hidden"] });
-				if (node.parentElement) structure.observe(node.parentElement, { childList: true });
+				visibility.observe(node, {
+					attributeFilter: ["class", "style", "hidden"],
+				});
+				if (node.parentElement)
+					structure.observe(node.parentElement, { childList: true });
 			}
 		} else {
 			// Only search the whole tree while the player list is absent.
@@ -94,7 +117,9 @@ export function noticeStack() {
 		const arrived = records.some(
 			({ addedNodes, removedNodes }) =>
 				!removedNodes.length &&
-				Array.from(addedNodes).some((card) => card.parentNode === stack && !card.inert),
+				Array.from(addedNodes).some(
+					(card) => card.parentNode === stack && !card.inert,
+				),
 		);
 		if (!arrived) return;
 

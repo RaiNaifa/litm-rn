@@ -2735,9 +2735,15 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				const tag = button.closest(".litm--roll-tag");
 				const { id, ref, selectionActorId, selectionKind } = tag.dataset;
 				// The starting direction may have changed since this row was rendered.
-				const state = button.dataset.tagState === "initial"
-					? initialDirection(ref, id, tag.dataset.tagType, tag.dataset.hindering === "true")
-					: button.dataset.tagState;
+				const state =
+					button.dataset.tagState === "initial"
+						? initialDirection(
+								ref,
+								id,
+								tag.dataset.tagType,
+								tag.dataset.hindering === "true",
+							)
+						: button.dataset.tagState;
 				if (selectionKind === "common") {
 					void setCommonState(ref, id, state);
 				} else if (selectionKind === "gm") {

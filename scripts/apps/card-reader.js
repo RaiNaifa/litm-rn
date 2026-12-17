@@ -247,7 +247,9 @@ export class HeroCard extends CardReader {
 			);
 			for (const row of edited) {
 				if (!members.has(row.fellowActorId)) continue;
-				const existing = stored.find((r) => r.fellowActorId === row.fellowActorId);
+				const existing = stored.find(
+					(r) => r.fellowActorId === row.fellowActorId,
+				);
 				if (existing) Object.assign(existing, row, { id: existing.id });
 				else stored.push(row);
 			}

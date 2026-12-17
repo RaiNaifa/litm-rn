@@ -246,9 +246,12 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 	_onRender(context, options) {
 		super._onRender(context, options);
 		this.#memberUpdateHook ??= Hooks.on("updateActor", (actor, changes) => {
-			if (actor.pack || actor.isToken || !this.system.hasMember(actor.id)) return;
+			if (actor.pack || actor.isToken || !this.system.hasMember(actor.id))
+				return;
 			if (changes.name === undefined && changes.img === undefined) return;
-			for (const button of this.element.querySelectorAll(".litm--fc-member-item")) {
+			for (const button of this.element.querySelectorAll(
+				".litm--fc-member-item",
+			)) {
 				if (button.dataset.id !== actor.id) continue;
 				button.dataset.tooltip = actor.name;
 				const image = button.querySelector("img");
@@ -789,7 +792,8 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 					action !== "update" ||
 					changes.name !== undefined ||
 					changes.img !== undefined
-				) refresh();
+				)
+					refresh();
 			});
 			const itemHook = Hooks.on(itemEvent, (item) => {
 				if (item.type !== "fellowship" || item.parent) return;
@@ -885,8 +889,13 @@ export class FellowshipThemeSheet extends HandlebarsApplicationMixin(
 		await this.item.update({ "system.members": members });
 
 		const actor = game.actors?.get(actorId);
-		if (actor?.type === "character" && actor.system.fellowshipId === this.item.id) {
-			await actor.update({ "system.fellowshipId": getActorFellowshipId(actor) });
+		if (
+			actor?.type === "character" &&
+			actor.system.fellowshipId === this.item.id
+		) {
+			await actor.update({
+				"system.fellowshipId": getActorFellowshipId(actor),
+			});
 		}
 		this.render();
 	}

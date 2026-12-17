@@ -310,7 +310,8 @@ function KeyedDocumentMixin(Base) {
 			if (context.keepId || !(context.addSource || context.save))
 				return super.clone(data, context);
 			const actor = this.documentName === "Actor";
-			if (!actor && this.type !== "fellowship") return super.clone(data, context);
+			if (!actor && this.type !== "fellowship")
+				return super.clone(data, context);
 
 			const flags = { ...data.flags?.["litm-rn"] };
 			if (this.flags?.["litm-rn"]?.groupRollRequest)
@@ -500,7 +501,11 @@ function KeyedDocumentMixin(Base) {
 							for (const source of replacement) {
 								CONFIG.Item.documentClass.fromSource(
 									foundry.utils.deepClone(source),
-									{ parent: candidate, strict: true, litmSkipTagRecovery: true },
+									{
+										parent: candidate,
+										strict: true,
+										litmSkipTagRecovery: true,
+									},
 								);
 							}
 						}

@@ -515,7 +515,8 @@
 	& .litm--camp-power-icon {
 		flex: 0 0 16px;
 		height: 16px;
-		background: url("../../assets/media/icons/weakness-marker-litm_inactive.svg") center / contain no-repeat;
+		background: url("../../assets/media/icons/weakness-marker-litm_inactive.svg")
+			center / contain no-repeat;
 	}
 	display: flex;
 	align-items: center;
@@ -1008,7 +1009,8 @@
 	text-wrap: balance;
 }
 @keyframes litm-camp-awaiting-row {
-	0%, 100% {
+	0%,
+	100% {
 		color: var(--litm-color-text-secondary);
 		text-shadow: none;
 	}
@@ -1018,7 +1020,8 @@
 	}
 }
 @keyframes litm-camp-awaiting {
-	0%, 100% {
+	0%,
+	100% {
 		text-shadow: 0 0 0 transparent;
 	}
 	50% {

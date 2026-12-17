@@ -1,7 +1,10 @@
 import { createBackpackEffect } from "../actor/character/backpack-tags.js";
 import { bindBackpackSorting } from "../components/backpack-sorting.js";
 import { bindNoticedTagSorting } from "../components/noticed-tag-sorting.js";
-import { backpackEffectTransferType, writeTagDragData } from "../components/tag-drag-data.js";
+import {
+	backpackEffectTransferType,
+	writeTagDragData,
+} from "../components/tag-drag-data.js";
 import { bindThemeTagSorting } from "../components/theme-tag-sorting.js";
 import { cloneCollection } from "../data/keyed-collections.js";
 import { bindRoteCards, getActorRotes } from "../item/rote/rote-launcher.js";
@@ -70,10 +73,13 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 		if (section === "themes") {
 			for (const theme of system.themes.filter((theme) => !theme.isEmpty)) {
-				const power = theme.powerTags.map(tag => ({
-					...tag, type: "powerTag", sortField: "powerTags",
+				const power = theme.powerTags.map((tag) => ({
+					...tag,
+					type: "powerTag",
+					sortField: "powerTags",
 				}));
-				if (theme.themeTag) power.unshift({ ...theme.themeTag, type: "powerTag" });
+				if (theme.themeTag)
+					power.unshift({ ...theme.themeTag, type: "powerTag" });
 				const weakness = theme.weaknessTags.map((tag) => ({
 					...tag,
 					type: "weaknessTag",
@@ -125,9 +131,11 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 							level: item.system.level || "origin",
 							tags: [
 								{ ...item.system.themeTag.toObject(), type: "powerTag" },
-								...item.system.powerTags.map(
-									(tag) => ({ ...tag.toObject(), type: "powerTag", sortField: "powerTags" }),
-								),
+								...item.system.powerTags.map((tag) => ({
+									...tag.toObject(),
+									type: "powerTag",
+									sortField: "powerTags",
+								})),
 								...item.system.weaknessTags.map((tag) => ({
 									...tag.toObject(),
 									type: "weaknessTag",
@@ -154,7 +162,8 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 		for (const [actorId, refs] of game.litm.rollSelection) {
 			if (personal && actorId !== actor.id) continue;
-			if (!personal && !game.user.isGM && actorId !== game.user.character?.id) continue;
+			if (!personal && !game.user.isGM && actorId !== game.user.character?.id)
+				continue;
 			for (const [id, state] of selectionRefs.flatMap((ref) => [
 				...(refs.get(ref) ?? []),
 			])) {
@@ -253,15 +262,19 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		bindThemeTagSorting(root, actor, this.#backpackListeners.signal);
 		if (context.section === "backpack") {
 			bindBackpackSorting(root, actor, this.#backpackListeners.signal);
-			bind("[data-drag-story]", "dragstart", event => {
+			bind("[data-drag-story]", "dragstart", (event) => {
 				const item = actor.items.get(event.currentTarget.dataset.dragStory);
 				if (!item) return;
-				event.dataTransfer.setData("text/plain", JSON.stringify(item.toDragData()));
+				event.dataTransfer.setData(
+					"text/plain",
+					JSON.stringify(item.toDragData()),
+				);
 				event.dataTransfer.effectAllowed = "copyMove";
 			});
 			bind("[data-delete-story]", "click", async (event) => {
 				const id = event.currentTarget.dataset.deleteStory;
-				if (await confirmDelete("Litm.other.story-theme")) await actor.deleteEmbeddedDocuments("Item", [id]);
+				if (await confirmDelete("Litm.other.story-theme"))
+					await actor.deleteEmbeddedDocuments("Item", [id]);
 			});
 		}
 		bindNoticedTagSorting(root, actor);
@@ -418,19 +431,30 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 		const groupTags = new Map(
 			context.groups.flatMap((group) => group.tags.map((tag) => [tag.id, tag])),
 		);
-		for (const row of root.querySelectorAll(".hud-group [data-roll]:not([data-bag-sort], [data-theme-tag-sort])")) {
+		for (const row of root.querySelectorAll(
+			".hud-group [data-roll]:not([data-bag-sort], [data-theme-tag-sort])",
+		)) {
 			row.draggable = true;
-			row.addEventListener("dragstart", event => {
+			row.addEventListener("dragstart", (event) => {
 				const tag = groupTags.get(row.dataset.id);
 				if (!tag) return;
-				writeTagDragData(event, tag, { sourceActorUuid: actor.uuid, sourceTagId: tag.id });
+				writeTagDragData(event, tag, {
+					sourceActorUuid: actor.uuid,
+					sourceTagId: tag.id,
+				});
 			});
 		}
-		const storiesByRef = new Map(context.backpackStories.map(story => [story.ref, story]));
-		for (const row of root.querySelectorAll("[data-hud-story] [data-roll]:not([data-theme-tag-sort])")) {
+		const storiesByRef = new Map(
+			context.backpackStories.map((story) => [story.ref, story]),
+		);
+		for (const row of root.querySelectorAll(
+			"[data-hud-story] [data-roll]:not([data-theme-tag-sort])",
+		)) {
 			row.draggable = true;
-			row.addEventListener("dragstart", event => {
-				const tag = storiesByRef.get(row.dataset.ref)?.tags.find(entry => entry.id === row.dataset.id);
+			row.addEventListener("dragstart", (event) => {
+				const tag = storiesByRef
+					.get(row.dataset.ref)
+					?.tags.find((entry) => entry.id === row.dataset.id);
 				if (!tag) return;
 				writeTagDragData(event, tag, {
 					sourceActorUuid: actor.uuid,
@@ -451,7 +475,13 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 					: groupTags.get(id);
 				// Embedded theme tags share the sheet's actor ref. Statuses use the item.
 				const source = story && tag?.type !== "status" ? actor.uuid : ref;
-				return manager[selectAction](e, target, { ref: source, id }, tag, actor);
+				return manager[selectAction](
+					e,
+					target,
+					{ ref: source, id },
+					tag,
+					actor,
+				);
 			},
 		);
 		bind(".hud-group [data-roll], [data-archive-tag]", "contextmenu", (e) => {
@@ -481,11 +511,21 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			};
 			wrapper.addEventListener("pointerenter", show);
 			let sorting = false;
-			card.addEventListener("dragstart", () => { sorting = true; }, true);
-			card.addEventListener("dragend", () => {
-				sorting = false;
-				if (!wrapper.matches(":hover")) card.hidePopover();
-			}, true);
+			card.addEventListener(
+				"dragstart",
+				() => {
+					sorting = true;
+				},
+				true,
+			);
+			card.addEventListener(
+				"dragend",
+				() => {
+					sorting = false;
+					if (!wrapper.matches(":hover")) card.hidePopover();
+				},
+				true,
+			);
 			wrapper.addEventListener("pointerleave", () => {
 				if (!sorting) card.hidePopover();
 			});
@@ -501,14 +541,19 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 			// Shared effects go to the assigned hero, even when viewing another HUD.
 			return manager[selectAction](e, target, target.dataset);
 		});
-		bind("[data-effect]", "contextmenu", (event) => manager.handleRibbonTagEvent(event));
+		bind("[data-effect]", "contextmenu", (event) =>
+			manager.handleRibbonTagEvent(event),
+		);
 		const backpackTransfer = backpackEffectTransferType(actor);
-		const destinations = this.backpackArchive ? '[data-section="backpack"]' : '[data-section="backpack"], .hud-body[data-panel="backpack"] .hud-content';
+		const destinations = this.backpackArchive
+			? '[data-section="backpack"]'
+			: '[data-section="backpack"], .hud-body[data-panel="backpack"] .hud-content';
 		for (const type of ["dragover", "dragleave", "drop"]) {
-			bind(destinations, type, async event => {
+			bind(destinations, type, async (event) => {
 				const target = event.currentTarget;
 				if (type === "dragleave") {
-					if (!target.contains(event.relatedTarget)) target.classList.remove("hud-backpack-drop");
+					if (!target.contains(event.relatedTarget))
+						target.classList.remove("hud-backpack-drop");
 					return;
 				}
 				if (!event.dataTransfer.types.includes(backpackTransfer)) {
@@ -524,14 +569,19 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 					return;
 				}
 				target.classList.remove("hud-backpack-drop");
-				await actor.sheet.moveEffectToBackpack(event.dataTransfer.getData(backpackTransfer));
+				await actor.sheet.moveEffectToBackpack(
+					event.dataTransfer.getData(backpackTransfer),
+				);
 			});
 		}
 		for (const type of ["dragstart", "dragend", "dragover", "drop"]) {
 			bind(".hud-body", type, async (event) => {
 				if (!event.target.closest(".hud-effects")) {
 					if (type !== "dragover" && type !== "drop") return;
-					if (!event.dataTransfer.types.includes("application/litm-tag-manager")) return;
+					if (
+						!event.dataTransfer.types.includes("application/litm-tag-manager")
+					)
+						return;
 					const source = event.currentTarget.querySelector(
 						".hud-effects .litm--tm-limit-contents [data-effect].litm--tm-dragging",
 					);
@@ -543,7 +593,9 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 						return;
 					}
 					await manager.detachRibbonStatus(
-						actor.uuid, source.closest("[data-limit-id]").dataset.limitId, source.dataset.effect,
+						actor.uuid,
+						source.closest("[data-limit-id]").dataset.limitId,
+						source.dataset.effect,
 					);
 					if (this.rendered) await this.render();
 					return;
@@ -554,7 +606,11 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 					if (row?.dataset.tagType === "tag") {
 						const effect = actor.effects.get(row.dataset.effect);
 						const flags = effect?.flags?.["litm-rn"];
-						if (flags?.type === "tag" && !flags.ownerType && !flags.values?.some(Boolean))
+						if (
+							flags?.type === "tag" &&
+							!flags.ownerType &&
+							!flags.values?.some(Boolean)
+						)
 							event.dataTransfer.setData(backpackTransfer, effect.id);
 					}
 				}
@@ -563,7 +619,11 @@ class CharacterHud extends HandlebarsApplicationMixin(ApplicationV2) {
 					const effect = actor.effects.get(row?.dataset.effect);
 					const flags = effect?.flags?.["litm-rn"];
 					if (["tag", "status"].includes(flags?.type)) {
-						writeTagDragData(event, { ...flags, name: effect.name }, { sourceActorUuid: actor.uuid, sourceTagId: effect.id });
+						writeTagDragData(
+							event,
+							{ ...flags, name: effect.name },
+							{ sourceActorUuid: actor.uuid, sourceTagId: effect.id },
+						);
 						return;
 					}
 				}

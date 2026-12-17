@@ -254,13 +254,14 @@ export class SharedStorage {
 			if (!scene) return;
 			const stored = scene.flags?.[SYSTEM_ID]?.[SCENE_FLAG];
 			if (stored?.version !== 1)
-				return this.readSceneConfig(scene).tags?.find(tag => tag.id === id);
+				return this.readSceneConfig(scene).tags?.find((tag) => tag.id === id);
 			data = stored.data;
 		} else {
 			const store = this.document?.flags?.[SYSTEM_ID]?.[STORE_FLAG];
 			if (store?.version !== 1)
-				return this.readStoryConfig(key).tags?.find(tag => tag.id === id);
-			const profile = store.storyProfiles.profiles.entries[sharedRecordKey(key)];
+				return this.readStoryConfig(key).tags?.find((tag) => tag.id === id);
+			const profile =
+				store.storyProfiles.profiles.entries[sharedRecordKey(key)];
 			if (!profile || profile.deleted) return;
 			data = profile.value.data;
 		}

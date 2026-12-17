@@ -19,8 +19,14 @@ export class RollDirection extends HTMLElement {
 				for (const control of RollDirection.#visible) control.#refresh();
 			});
 		};
-		for (const event of ["updateActiveEffect", "updateActor", "updateItem",
-			"updateChatMessage", "updateJournalEntry", "litmStoryTagsUpdated"])
+		for (const event of [
+			"updateActiveEffect",
+			"updateActor",
+			"updateItem",
+			"updateChatMessage",
+			"updateJournalEntry",
+			"litmStoryTagsUpdated",
+		])
 			Hooks.on(event, refresh);
 		customElements.define("litm-roll-direction", RollDirection);
 		Handlebars.registerHelper(

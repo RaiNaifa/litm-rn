@@ -12,7 +12,9 @@ export function actorDropData(data) {
 
 /** Write the external drag payload used by enriched tags and statuses. */
 export function writeTagDragData(event, record, source = {}) {
-	const type = ["weaknessTag", "status"].includes(record.type) ? record.type : "tag";
+	const type = ["weaknessTag", "status"].includes(record.type)
+		? record.type
+		: "tag";
 	const data = {
 		id: foundry.utils.randomID(),
 		name: record.name,
@@ -22,11 +24,14 @@ export function writeTagDragData(event, record, source = {}) {
 	};
 	if (type === "status") {
 		data.value = record.value;
-		data.values = record.values?.map((marked, index) => marked ? index + 1 : null);
+		data.values = record.values?.map((marked, index) =>
+			marked ? index + 1 : null,
+		);
 	} else {
-		data.isHindering = source.isHindering ?? (type === "weaknessTag");
+		data.isHindering = source.isHindering ?? type === "weaknessTag";
 	}
 	event.dataTransfer.setData("text/plain", JSON.stringify(data));
 	event.dataTransfer.setData("application/x-litm-tag", type);
-	if (event.dataTransfer.effectAllowed === "uninitialized") event.dataTransfer.effectAllowed = "copyMove";
+	if (event.dataTransfer.effectAllowed === "uninitialized")
+		event.dataTransfer.effectAllowed = "copyMove";
 }

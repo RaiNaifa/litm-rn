@@ -1,5 +1,10 @@
 import { fixedDirection, initialDirection } from "./roll-directions.js";
-export { fixedDirection, flipDirection, initialDirection, saveDirection } from "./roll-directions.js";
+export {
+	fixedDirection,
+	flipDirection,
+	initialDirection,
+	saveDirection,
+} from "./roll-directions.js";
 
 let restrictions = new Map();
 const keyOf = (ref, id) => JSON.stringify([ref, id]);

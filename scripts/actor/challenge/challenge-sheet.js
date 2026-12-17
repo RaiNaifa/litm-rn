@@ -5,7 +5,12 @@ import { KeyedSheetMixin } from "../../mixins/keyed-sheet.js";
 import { registerDataInputSync } from "../../mixins/sheet-utils.js";
 import { applyChallengeAddon } from "../../system/challenge-addon.js";
 import { getChallengeRatingMax } from "../../system/challenge-rating.js";
-import { toggleRollTag, burnSelection, canBurnSelection, commonSelection } from "../../system/common-roll.js";
+import {
+	burnSelection,
+	canBurnSelection,
+	commonSelection,
+	toggleRollTag,
+} from "../../system/common-roll.js";
 import { createPrivate } from "../../system/private-creation.js";
 import { SharedStorage } from "../../system/shared-storage.js";
 import {
@@ -260,7 +265,7 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 		if (game.litm?.rollSelection) {
 			for (const [actorId, refMap] of game.litm.rollSelection) {
 				for (const [ref, tagMap] of refMap) {
-				if (ref !== this.document.uuid) continue;
+					if (ref !== this.document.uuid) continue;
 					for (const [tagId, state] of tagMap) {
 						if (!selMap[tagId]) selMap[tagId] = [];
 						const char = allCharacters.find((c) => c.id === actorId);
@@ -276,11 +281,17 @@ export class ChallengeSheet extends HandlebarsApplicationMixin(
 				}
 			}
 		}
-		context.playerTags = game.user.isGM ? {} : Object.fromEntries(
-			game.litm?.rollSelection?.get(game.user.character?.id)?.get(this.document.uuid) ?? [],
-		);
+		context.playerTags = game.user.isGM
+			? {}
+			: Object.fromEntries(
+					game.litm?.rollSelection
+						?.get(game.user.character?.id)
+						?.get(this.document.uuid) ?? [],
+				);
 		context.commonTags = Object.fromEntries(
-			[...(commonSelection().get(this.document.uuid)?.keys() ?? [])].map(id => [id, true]),
+			[...(commonSelection().get(this.document.uuid)?.keys() ?? [])].map(
+				(id) => [id, true],
+			),
 		);
 		context.rollSelMap = selMap;
 		context.editingTagId = this.#editingTagId;

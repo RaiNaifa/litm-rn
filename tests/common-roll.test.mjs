@@ -21,7 +21,7 @@ const callbacks = new Map();
 const hooks = new Map();
 let sequence = 0;
 globalThis.Hooks = {
-	callAll: key => hooks.get(key)?.(),
+	callAll: (key) => hooks.get(key)?.(),
 	on: (key, fn) => hooks.set(key, fn),
 	once() {},
 };
@@ -357,7 +357,9 @@ test("players can edit GM choices while direction changes only affect future sel
 	game.user = player;
 	assert.equal(initialDirection("story", "rain", "status"), "positive");
 	let change;
-	game.litm.requestDirection = data => { change = data; };
+	game.litm.requestDirection = (data) => {
+		change = data;
+	};
 	flipDirection("story", "rain", "status");
 	game.user = gm;
 	await saveDirection(change, player);
@@ -946,20 +948,34 @@ test("group choices stay editable and cancellation restores Request without losi
 
 test("starting signs survive reload and simultaneous edits without changing a roll", async () => {
 	game.user = gm;
-	const scene = { id: "here", flags: {}, getFlag: () => ({ tags: [{ id: "night" }] }),
+	const scene = {
+		id: "here",
+		flags: {},
+		getFlag: () => ({ tags: [{ id: "night" }] }),
 		async update(patch) {
 			for (const [path, value] of Object.entries(patch)) {
 				const parts = path.split(".");
 				const field = parts.pop();
-				parts.reduce((obj, part) => obj[part] ??= {}, this)[field] = value;
+				parts.reduce((obj, part) => {
+					obj[part] ??= {};
+					return obj[part];
+				}, this)[field] = value;
 			}
 		},
 	};
 	globalThis.canvas = { scene };
 	game.scenes = new Map([[scene.id, scene]]);
 	const effect = mockEffect("tag", true);
-	game.actors = new Map([["hero", { uuid: "Actor.hero", documentName: "Actor",
-		effects: new Map([["fog", effect]]) }]]);
+	game.actors = new Map([
+		[
+			"hero",
+			{
+				uuid: "Actor.hero",
+				documentName: "Actor",
+				effects: new Map([["fog", effect]]),
+			},
+		],
+	]);
 	const before = commonRevision();
 	await Promise.all([
 		flipDirection("scene", "night", "status"),
@@ -970,26 +986,38 @@ test("starting signs survive reload and simultaneous edits without changing a ro
 	assert.equal(effect.flags["litm-rn"].initialDirection, "positive");
 	scene.flags = JSON.parse(JSON.stringify(scene.flags));
 	const fresh = await import("../scripts/system/common-roll.js?reload");
-	assert.equal(fresh.initialDirection("scene:here", "night", "status"), "negative");
-	assert.equal(fresh.initialDirection("scene:away", "night", "status"), "positive");
-	assert.equal(fresh.initialDirection("Actor.hero", "fog", "tag", true), "positive");
+	assert.equal(
+		fresh.initialDirection("scene:here", "night", "status"),
+		"negative",
+	);
+	assert.equal(
+		fresh.initialDirection("scene:away", "night", "status"),
+		"positive",
+	);
+	assert.equal(
+		fresh.initialDirection("Actor.hero", "fog", "tag", true),
+		"positive",
+	);
 	assert.equal(commonRevision(), before);
 });
 
-test("GM relays public starting directions and rejects hidden tags", async t => {
+test("GM relays public starting directions and rejects hidden tags", async (t) => {
 	const { Sockets } = await import("../scripts/system/sockets.js");
 	const handlers = new Map();
 	t.mock.method(Sockets, "on", (key, fn) => handlers.set(key, fn));
 	Sockets.registerListeners();
 	game.user = gm;
 	const player = { id: "p", active: true };
-	game.users.get = id => id === player.id ? player : null;
-	values.set("storytags", { tags: [{ id: "public" }, { id: "secret", isPrivate: true }] });
+	game.users.get = (id) => (id === player.id ? player : null);
+	values.set("storytags", {
+		tags: [{ id: "public" }, { id: "secret", isPrivate: true }],
+	});
 	for (const id of ["public", "secret", "unknown"])
 		handlers.get("setRollDirection")({
-			senderId: player.id, data: { source: "story:main", id, state: "negative" },
+			senderId: player.id,
+			data: { source: "story:main", id, state: "negative" },
 		});
-	await new Promise(resolve => setImmediate(resolve));
+	await new Promise((resolve) => setImmediate(resolve));
 	assert.equal(initialDirection("story", "public", "tag"), "negative");
 	assert.equal(initialDirection("story", "secret", "tag"), "positive");
 	assert.equal(initialDirection("story", "unknown", "tag"), "positive");
@@ -1002,24 +1030,34 @@ test("re-enabling a selected row reads the starting sign at click time", async (
 	game.user = gm;
 	const ref = "Actor.reactivate";
 	const id = "wind";
-	const hero = { id: "reactivate", uuid: ref, system: {}, items: [], isOwner: true,
-		documentName: "Actor", effects: new Map([[id, mockEffect("status")]]) };
+	const hero = {
+		id: "reactivate",
+		uuid: ref,
+		system: {},
+		items: [],
+		isOwner: true,
+		documentName: "Actor",
+		effects: new Map([[id, mockEffect("status")]]),
+	};
 	game.actors = new Map([[hero.id, hero]]);
 	const states = [];
 	game.litm = {
 		addTagToRoll: (...args) => states.push(args.at(-1)),
-		rollSelection: new Map(), gmRollSelection: new Map(),
+		rollSelection: new Map(),
+		gmRollSelection: new Map(),
 	};
 	const dialog = new LitmRollDialog(hero.id, { speaker: {} });
 	const row = { dataset: { ref, id, tagType: "status" } };
-	const buttons = ["", "initial", "positive"].map(tagState => ({
+	const buttons = ["", "initial", "positive"].map((tagState) => ({
 		dataset: { tagState },
 		closest: () => row,
-		addEventListener(event, fn) { if (event === "click") this.click = fn; },
+		addEventListener(event, fn) {
+			if (event === "click") this.click = fn;
+		},
 	}));
 	dialog.form = {
 		addEventListener() {},
-		querySelectorAll: key => key === "[data-tag-state]" ? buttons : [],
+		querySelectorAll: (key) => (key === "[data-tag-state]" ? buttons : []),
 		querySelector: () => null,
 	};
 	dialog._onRender({}, {});
@@ -1037,17 +1075,23 @@ test("re-enabling a selected row reads the starting sign at click time", async (
 function mockEffect(type, isHindering = false) {
 	return {
 		flags: { "litm-rn": { type, isHindering } },
-		async setFlag(scope, field, value) { this.flags[scope][field] = value; },
+		async setFlag(scope, field, value) {
+			this.flags[scope][field] = value;
+		},
 	};
 }
 
 test("owner writes directly without GM, visible non-owner relays only the direction", async () => {
 	const ref = "Actor.door";
 	const tag = mockEffect("might");
-	const actor = { uuid: ref, documentName: "Actor", effects: new Map([["lock", tag]]),
-		testUserPermission: user => user.id === "owner" };
+	const actor = {
+		uuid: ref,
+		documentName: "Actor",
+		effects: new Map([["lock", tag]]),
+		testUserPermission: (user) => user.id === "owner",
+	};
 	game.actors = new Map([["door", actor]]);
-	tag.canUserModify = user => actor.testUserPermission(user);
+	tag.canUserModify = (user) => actor.testUserPermission(user);
 	game.user = { id: "owner" };
 	game.users.activeGM = null;
 	await flipDirection(ref, "lock", "might");
@@ -1057,7 +1101,9 @@ test("owner writes directly without GM, visible non-owner relays only the direct
 	game.user = player;
 	values.set("storytags", { actors: [ref] });
 	let request;
-	game.litm.requestDirection = data => { request = data; };
+	game.litm.requestDirection = (data) => {
+		request = data;
+	};
 	await flipDirection(ref, "lock", "might");
 	assert.deepEqual(request, { source: ref, id: "lock", state: "positive" });
 	assert.equal(tag.flags["litm-rn"].initialDirection, "negative");
@@ -1074,7 +1120,9 @@ test("owner writes directly without GM, visible non-owner relays only the direct
 test("backpack and relationship directions update only the selected record", async () => {
 	game.user = gm;
 	const actor = {
-		documentName: "Actor", uuid: "Actor.hero", system: {
+		documentName: "Actor",
+		uuid: "Actor.hero",
+		system: {
 			backpackTags: [{ id: "rope", name: "Rope" }, { id: "torch" }],
 			relationships: [{ id: "bond", initialDirection: "positive" }],
 		},
@@ -1098,19 +1146,26 @@ test("story theme statuses and camp tags persist in their source documents", asy
 	game.user = gm;
 	const status = { id: "lost", values: [true, false] };
 	const item = {
-		type: "story", isOwner: true,
+		type: "story",
+		isOwner: true,
 		getFlag: () => ({ lost: status }),
 		async update(data) {
-			status.initialDirection = data["flags.litm-rn.storyStatuses.lost.initialDirection"];
+			status.initialDirection =
+				data["flags.litm-rn.storyStatuses.lost.initialDirection"];
 		},
 	};
 	game.items = new Map([["path", item]]);
 	values.set("storyStatuses", true);
 	await flipDirection("story-theme-path", "lost", "status");
 	assert.equal(status.initialDirection, "negative");
-	values.set("campSessions", { active: { party: {
-		fellowshipId: "party", campsite: { tags: [{ id: "fire" }] },
-	} } });
+	values.set("campSessions", {
+		active: {
+			party: {
+				fellowshipId: "party",
+				campsite: { tags: [{ id: "fire" }] },
+			},
+		},
+	});
 	await flipDirection("camp", "fire", "tag");
 	assert.equal(initialDirection("camp", "fire", "tag"), "negative");
 	values.delete("campSessions");

@@ -46,8 +46,12 @@
 				height: 1px;
 				background: var(--hud-gold);
 			}
-			&[data-bag-insert="before"]::after { top: 0; }
-			&[data-bag-insert="after"]::after { bottom: 0; }
+			&[data-bag-insert="before"]::after {
+				top: 0;
+			}
+			&[data-bag-insert="after"]::after {
+				bottom: 0;
+			}
 		}
 	}
 	&[hidden],
@@ -301,8 +305,15 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-		& strong { min-width: 0; cursor: grab; }
-		& button { flex: 0 0 auto; width: auto; margin: 0; }
+		& strong {
+			min-width: 0;
+			cursor: grab;
+		}
+		& button {
+			flex: 0 0 auto;
+			width: auto;
+			margin: 0;
+		}
 	}
 	& .hud-limit-card strong {
 		overflow-wrap: anywhere;
