@@ -1359,6 +1359,10 @@ body.theme-dark .litm.litm--roll {
 		}
 
 		/* ── Private border ── */
+		& > .fa-mask {
+			font-size: var(--font-size-12);
+		}
+
 		&.litm--private::before {
 			content: "";
 			position: absolute;
@@ -1999,7 +2003,8 @@ body.theme-dark .litm.litm--roll {
 		}
 
 		& .litm--roll-member-header {
-			margin-bottom: var(--litm-space-1);
+			height: 20px;
+			margin-bottom: 2px;
 		}
 
 		& .litm--roll-member-avatar {
@@ -2008,19 +2013,24 @@ body.theme-dark .litm.litm--roll {
 		}
 
 		& .litm--roll-member-name {
-			font-size: var(--font-size-12);
+			display: block;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		& .litm--roll-tag {
 			font-size: var(--font-size-14);
+			width: 100%;
 			padding: 1px var(--litm-space-1);
 		}
 	}
 
 	& .litm--roll-group-member {
-		margin-bottom: var(--litm-space-1);
-		padding: 0 var(--litm-space-1) var(--litm-space-1) var(--litm-space-1);
-		border-bottom: 1px solid var(--litm-color-muted-bg);
+		display: flex;
+		flex-direction: column;
+		padding-inline: var(--litm-space-1);
+		box-shadow: inset 0 -1px var(--litm-color-muted-bg);
 	}
 
 	& .litm--roll-group-warning {

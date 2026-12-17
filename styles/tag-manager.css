@@ -1,10 +1,4 @@
 /* GM selection. */
-:is(.litm--tm-tag-item[data-selected="common"], .litm--tag-item[data-selected="common"]) {
-	outline: 2px solid var(--litm-color-common-selection, #ac3029);
-	outline-offset: -1px;
-	box-shadow: 0 0 5px 1px rgb(240 65 44 / 50%), inset 0 0 0 1px var(--litm-color-common-selection, #ac3029);
-}
-
 .litm--gm-key {
 	display: inline-block;
 	width: 3px;
@@ -1205,10 +1199,8 @@ body.theme-dark .application.litm--story-profile-settings {
 		opacity: 1;
 	}
 
-	& .litm--tm-icon-private {
-		width: 10px;
-		height: 10px;
-		font-size: var(--font-size-10);
+	& .litm--tm-tag-icon.fa-mask {
+		font-size: var(--font-size-12);
 	}
 
 	/* ── Hover popup ── */

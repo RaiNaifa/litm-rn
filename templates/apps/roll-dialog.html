@@ -28,6 +28,7 @@
 	{{/if}}
 	{{#if (eq tag.type 'status')}}{{#if tag.value}}<span class="litm--roll-tag-status-val">{{tag.value}}</span>{{/if}}{{/if}}
 	{{#if (eq tag.type 'might')}}{{#if tag._mightIconUrl}}<span class="litm--roll-tag-might-icon" style="background-image:url({{tag._mightIconUrl}})"></span>{{/if}}{{/if}}
+	{{#if tag.isPrivate}}<i class="fa-solid fa-mask" data-tooltip="{{localize 'Litm.tags.isPrivate'}}"></i>{{/if}}
 	{{#if tag.isPermanent}}<i class="litm--roll-tag-permanent-icon fas fa-infinity" data-tooltip="{{localize 'Litm.tags.isPermanent'}}"></i>{{/if}}
 	{{#if tag.isCrispy}}{{#if (eq tag.type 'powerCrispy')}}{{else if (eq tag.type 'themeCrispy')}}{{else}}<i class="litm--roll-tag-crispy-icon fas fa-hourglass-half"></i>{{/if}}{{/if}}
 	{{#if tag.hasRollRote}}<i class="litm--roll-tag-rote-icon fa-solid fa-wand-magic-sparkles" aria-label="{{localize 'Litm.rote.active-roll'}}"></i>{{/if}}
