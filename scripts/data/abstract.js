@@ -18,6 +18,12 @@ export class TagData extends foundry.abstract.DataModel {
 				nullable: false,
 				blank: false,
 			}),
+			initialDirection: new fields.StringField({
+				required: false,
+				nullable: true,
+				initial: null,
+				choices: ["positive", "negative"],
+			}),
 			isScratched: new fields.BooleanField({
 				required: false,
 			}),
@@ -61,6 +67,12 @@ export class RelationshipData extends foundry.abstract.DataModel {
 				required: true,
 				nullable: false,
 				initial: () => game.i18n.localize("Litm.tags.relationship"),
+			}),
+			initialDirection: new fields.StringField({
+				required: false,
+				nullable: true,
+				initial: null,
+				choices: ["positive", "negative"],
 			}),
 			isScratched: new fields.BooleanField({
 				required: true,

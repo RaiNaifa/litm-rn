@@ -165,6 +165,10 @@ Hooks.once("init", () => {
 		/** Map<userId, Map<ref, Map<tagId, string>>> — each GM's own tag selection for group rolls */
 		gmRollSelection: new Map(),
 		/** Ask the active GM to apply an authorized edit. */
+		requestDirection(data) {
+			Sockets.dispatch("setRollDirection", data);
+		},
+		/** Request a change to the shared selection. */
 		requestCommonChange(data) {
 			Sockets.dispatch("editCommonRoll", data);
 		},

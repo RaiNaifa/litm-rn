@@ -9,6 +9,7 @@ import {
 	clearCommonSelection,
 	commonSelection,
 	pruneConflicts,
+	saveDirection,
 	setCommonState,
 } from "./common-roll.js";
 const { fromUuid } = foundry.utils;
@@ -762,6 +763,13 @@ export class Sockets {
 	}
 
 	static #registerRollSelectionSyncListener() {
+		Sockets.on("setRollDirection", async ({ data, senderId }) => {
+			if (game.users.activeGM?.id !== game.user.id) return;
+			const sender = game.users.get(senderId);
+			if (!sender?.active || typeof data?.source !== "string" ||
+				typeof data.id !== "string" || !["positive", "negative"].includes(data.state)) return;
+			await saveDirection(data, sender);
+		});
 		Sockets.on("editCommonRoll", ({ data, senderId }) => {
 			if (game.users.activeGM?.id !== game.user.id || !data?.expected) return;
 			const sender = game.users.get(senderId);

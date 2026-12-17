@@ -1,3 +1,6 @@
+import { fixedDirection, initialDirection } from "./roll-directions.js";
+export { fixedDirection, flipDirection, initialDirection, saveDirection } from "./roll-directions.js";
+
 let restrictions = new Map();
 const keyOf = (ref, id) => JSON.stringify([ref, id]);
 
@@ -200,40 +203,6 @@ function updateDraft(change) {
 		});
 	pending = write;
 	return write;
-}
-
-/** Fixed directions are also enforced on edits relayed by another client. */
-export function fixedDirection(type) {
-	if (["weaknessTag", "weaknessStoryTag"].includes(type)) return "negative";
-	if (["powerTag", "themeTag", "themeCrispy", "powerCrispy"].includes(type))
-		return "positive";
-	return null;
-}
-
-// Only the next selection uses this preference. Never rewrite a live roll.
-const directions = new Map();
-function directionKey(ref, id) {
-	return keyOf(ref === "scene" ? `scene:${canvas.scene?.id}` : ref, id);
-}
-
-/** Get the user's starting direction across sheets, HUD and roll catalogs. */
-export function initialDirection(ref, id, type, hindering = false) {
-	return (
-		fixedDirection(type) ??
-		directions.get(directionKey(ref, id)) ??
-		(game.user.isGM || hindering ? "negative" : "positive")
-	);
-}
-
-/** Flip the starting direction only for a variable tag on this client. */
-export function flipDirection(ref, id, type, hindering = false) {
-	if (!id || !ref || type === "limit" || fixedDirection(type)) return;
-	const state =
-		initialDirection(ref, id, type, hindering) === "negative"
-			? "positive"
-			: "negative";
-	directions.set(directionKey(ref, id), state);
-	return state;
 }
 
 /** Set a common state, or remove the entry when state is null. */

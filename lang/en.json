@@ -930,6 +930,7 @@
 			"gm-choice": "GM selection",
 			"start-positive": "Change the initial tag state for the roll.\nHelping -> Hindering",
 			"start-negative": "Change the initial tag state for the roll.\nHindering -> Helping",
+			"direction-offline": "You cannot edit this document directly. A GM must be online to change this tag’s starting direction.",
 			"roll-offline": "A GM must be online to edit shared selections.",
 			"story-column": "Story",
 			"group-roll-participants": "Participants",

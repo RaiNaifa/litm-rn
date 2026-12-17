@@ -11,6 +11,7 @@ import {
 	initialDirection,
 	personalRollTag,
 	registerCommonRollSettings,
+	saveDirection,
 	setCommonState,
 	toggleRollTag,
 } from "../scripts/system/common-roll.js";
@@ -20,6 +21,7 @@ const callbacks = new Map();
 const hooks = new Map();
 let sequence = 0;
 globalThis.Hooks = {
+	callAll: key => hooks.get(key)?.(),
 	on: (key, fn) => hooks.set(key, fn),
 	once() {},
 };
@@ -44,6 +46,7 @@ globalThis.foundry = {
 const gm = { role: 4, isGM: true, id: "gm" };
 globalThis.game = {
 	user: gm,
+	items: new Map(),
 	users: { activeGM: gm },
 	i18n: { localize: (key) => key },
 	messages: [],
@@ -75,10 +78,10 @@ test("GM selections are always shared and respect fixed directions", async () =>
 	assert.equal(commonState("story", "x"), "positive");
 	await select("powerCrispy");
 	await select("tag");
-	assert.equal(commonState("story", "x"), "negative");
+	assert.equal(commonState("story", "x"), "positive");
 	await select("tag");
 	await select("might");
-	assert.equal(commonState("story", "x"), "negative");
+	assert.equal(commonState("story", "x"), "positive");
 	await select("might");
 });
 
@@ -347,13 +350,24 @@ test("approval follows the active roll, not catalog navigation or disabled copie
 test("players can edit GM choices while direction changes only affect future selections", async () => {
 	assert.equal(values.has("rollEditRole"), false);
 	game.user = gm;
+	values.set("storytags", { tags: [{ id: "rain", type: "status" }] });
 	await setCommonState("story", "rain", "negative");
 	const rev = commonRevision();
 	const player = { role: 1, isGM: false, id: "p" };
 	game.user = player;
 	assert.equal(initialDirection("story", "rain", "status"), "positive");
-	assert.equal(flipDirection("story", "rain", "status"), "negative");
-	assert.equal(flipDirection("story", "rain", "status"), "positive");
+	let change;
+	game.litm.requestDirection = data => { change = data; };
+	flipDirection("story", "rain", "status");
+	game.user = gm;
+	await saveDirection(change, player);
+	assert.equal(initialDirection("story", "rain", "status"), "negative");
+	game.user = player;
+	assert.equal(initialDirection("story", "rain", "status"), "negative");
+	game.user = gm;
+	await flipDirection("story", "rain", "status");
+	game.user = player;
+	assert.equal(initialDirection("story", "rain", "status"), "positive");
 	assert.equal(commonState("story", "rain"), "negative");
 	assert.equal(commonRevision(), rev);
 	assert.equal(flipDirection("story", "rain", "powerTag"), undefined);
@@ -497,7 +511,7 @@ test("a hero's leaf is shared even in their own HUD or roll and never reappears"
 	const click = (owner, tagId = "leaf") =>
 		toggleRollTag({ actor: owner, ref, tagId, tagType: "tag" });
 	await click(actor);
-	assert.equal(commonState(ref, "leaf"), "negative");
+	assert.equal(commonState(ref, "leaf"), "positive");
 	assert.equal(mine.has("leaf"), false);
 	assert.equal(other.has("leaf"), false);
 	await click(null);
@@ -531,7 +545,7 @@ test("a common choice replaces only matching group entries without restoring the
 		]),
 	};
 	await toggleRollTag({ ref: "story", tagId: "fog", tagType: "tag" });
-	assert.equal(commonState("story", "fog"), "negative");
+	assert.equal(commonState("story", "fog"), "positive");
 	assert.equal(story.has("fog"), false);
 	await toggleRollTag({ ref: "story", tagId: "fog", tagType: "tag" });
 	assert.equal(commonState("story", "fog"), undefined);
@@ -779,7 +793,10 @@ test("individual approval with common tags and a group request use independent r
 	await clearCommonSelection();
 });
 
-test("group GM choices stay marked and editable for players", async () => {
+test("group choices stay editable and cancellation restores Request without losing tags", async (t) => {
+	const { Sockets } = await import("../scripts/system/sockets.js");
+	const sent = t.mock.method(Sockets, "dispatch", () => {});
+	let request = { id: "joint-request" };
 	const { LitmRollDialog } = await import("../scripts/apps/roll-dialog.js");
 	const id = "joint-hero";
 	const ref = "Actor.joint";
@@ -790,7 +807,12 @@ test("group GM choices stay marked and editable for players", async () => {
 			members: [{ actorId: id }],
 			allTags: [{ id: "bond", type: "powerCrispy", name: "Bond" }],
 		},
-		getFlag: () => ({ id: "joint-request" }),
+		getFlag: () => request,
+		async unsetFlag(scope, key) {
+			assert.equal(scope, "litm-rn");
+			assert.equal(key, "groupRollRequest");
+			request = null;
+		},
 	};
 	const hero = {
 		id,
@@ -905,5 +927,192 @@ test("group GM choices stay marked and editable for players", async () => {
 	assert.equal(changeGroupTag(party.id, ref, "wind", null), true);
 	assert.equal(changeGroupTag(party.id, ref, "wind", "negative"), false);
 	game.user = gm;
+	assert.equal((await view()).requestRoll, false);
+	await LitmRollDialog.cancelGroupRequest(party.id, request.id);
+	const cancelled = await view();
+	assert.equal(cancelled.requestRoll, true);
+	assert.equal(cancelled.rollApproved, false);
+	assert.equal(cancelled.cancelGroupRequestId, undefined);
+	assert.equal(cancelled.groupSelected.fellowship[0].id, "bond");
+	assert.equal(individual.get("own"), "positive");
+	assert.equal(commonState(ref, "snow"), "negative");
+	assert.equal(sent.mock.calls.at(-1).arguments[0], "cancelGroupRoll");
+	request = { id: "second-request" };
+	individual.clear();
+	group.get("fellowship").clear();
+	assert.equal((await view()).requestRoll, false);
 	await clearCommonSelection();
+});
+
+test("starting signs survive reload and simultaneous edits without changing a roll", async () => {
+	game.user = gm;
+	const scene = { id: "here", flags: {}, getFlag: () => ({ tags: [{ id: "night" }] }),
+		async update(patch) {
+			for (const [path, value] of Object.entries(patch)) {
+				const parts = path.split(".");
+				const field = parts.pop();
+				parts.reduce((obj, part) => obj[part] ??= {}, this)[field] = value;
+			}
+		},
+	};
+	globalThis.canvas = { scene };
+	game.scenes = new Map([[scene.id, scene]]);
+	const effect = mockEffect("tag", true);
+	game.actors = new Map([["hero", { uuid: "Actor.hero", documentName: "Actor",
+		effects: new Map([["fog", effect]]) }]]);
+	const before = commonRevision();
+	await Promise.all([
+		flipDirection("scene", "night", "status"),
+		flipDirection("Actor.hero", "fog", "tag", true),
+	]);
+	assert.equal(values.has("rollStartDirections"), false);
+	assert.equal(effect.flags["litm-rn"].isHindering, true);
+	assert.equal(effect.flags["litm-rn"].initialDirection, "positive");
+	scene.flags = JSON.parse(JSON.stringify(scene.flags));
+	const fresh = await import("../scripts/system/common-roll.js?reload");
+	assert.equal(fresh.initialDirection("scene:here", "night", "status"), "negative");
+	assert.equal(fresh.initialDirection("scene:away", "night", "status"), "positive");
+	assert.equal(fresh.initialDirection("Actor.hero", "fog", "tag", true), "positive");
+	assert.equal(commonRevision(), before);
+});
+
+test("GM relays public starting directions and rejects hidden tags", async t => {
+	const { Sockets } = await import("../scripts/system/sockets.js");
+	const handlers = new Map();
+	t.mock.method(Sockets, "on", (key, fn) => handlers.set(key, fn));
+	Sockets.registerListeners();
+	game.user = gm;
+	const player = { id: "p", active: true };
+	game.users.get = id => id === player.id ? player : null;
+	values.set("storytags", { tags: [{ id: "public" }, { id: "secret", isPrivate: true }] });
+	for (const id of ["public", "secret", "unknown"])
+		handlers.get("setRollDirection")({
+			senderId: player.id, data: { source: "story:main", id, state: "negative" },
+		});
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(initialDirection("story", "public", "tag"), "negative");
+	assert.equal(initialDirection("story", "secret", "tag"), "positive");
+	assert.equal(initialDirection("story", "unknown", "tag"), "positive");
+	delete game.users.get;
+	values.delete("storytags");
+});
+
+test("re-enabling a selected row reads the starting sign at click time", async () => {
+	const { LitmRollDialog } = await import("../scripts/apps/roll-dialog.js");
+	game.user = gm;
+	const ref = "Actor.reactivate";
+	const id = "wind";
+	const hero = { id: "reactivate", uuid: ref, system: {}, items: [], isOwner: true,
+		documentName: "Actor", effects: new Map([[id, mockEffect("status")]]) };
+	game.actors = new Map([[hero.id, hero]]);
+	const states = [];
+	game.litm = {
+		addTagToRoll: (...args) => states.push(args.at(-1)),
+		rollSelection: new Map(), gmRollSelection: new Map(),
+	};
+	const dialog = new LitmRollDialog(hero.id, { speaker: {} });
+	const row = { dataset: { ref, id, tagType: "status" } };
+	const buttons = ["", "initial", "positive"].map(tagState => ({
+		dataset: { tagState },
+		closest: () => row,
+		addEventListener(event, fn) { if (event === "click") this.click = fn; },
+	}));
+	dialog.form = {
+		addEventListener() {},
+		querySelectorAll: key => key === "[data-tag-state]" ? buttons : [],
+		querySelector: () => null,
+	};
+	dialog._onRender({}, {});
+	buttons[0].click();
+	await flipDirection(ref, id, "status");
+	assert.deepEqual(states, [""]);
+	buttons[1].click();
+	buttons[2].click();
+	buttons[0].click();
+	await flipDirection(ref, id, "status");
+	buttons[1].click();
+	assert.deepEqual(states, ["", "negative", "positive", "", "positive"]);
+});
+
+function mockEffect(type, isHindering = false) {
+	return {
+		flags: { "litm-rn": { type, isHindering } },
+		async setFlag(scope, field, value) { this.flags[scope][field] = value; },
+	};
+}
+
+test("owner writes directly without GM, visible non-owner relays only the direction", async () => {
+	const ref = "Actor.door";
+	const tag = mockEffect("might");
+	const actor = { uuid: ref, documentName: "Actor", effects: new Map([["lock", tag]]),
+		testUserPermission: user => user.id === "owner" };
+	game.actors = new Map([["door", actor]]);
+	tag.canUserModify = user => actor.testUserPermission(user);
+	game.user = { id: "owner" };
+	game.users.activeGM = null;
+	await flipDirection(ref, "lock", "might");
+	assert.equal(tag.flags["litm-rn"].initialDirection, "negative");
+	game.users.activeGM = gm;
+	const player = { id: "player" };
+	game.user = player;
+	values.set("storytags", { actors: [ref] });
+	let request;
+	game.litm.requestDirection = data => { request = data; };
+	await flipDirection(ref, "lock", "might");
+	assert.deepEqual(request, { source: ref, id: "lock", state: "positive" });
+	assert.equal(tag.flags["litm-rn"].initialDirection, "negative");
+	game.user = gm;
+	tag.flags["litm-rn"].isPrivate = true;
+	await saveDirection(request, player);
+	assert.equal(tag.flags["litm-rn"].initialDirection, "negative");
+	tag.flags["litm-rn"].isPrivate = false;
+	await saveDirection(request, player);
+	assert.equal(tag.flags["litm-rn"].initialDirection, "positive");
+	values.delete("storytags");
+});
+
+test("backpack and relationship directions update only the selected record", async () => {
+	game.user = gm;
+	const actor = {
+		documentName: "Actor", uuid: "Actor.hero", system: {
+			backpackTags: [{ id: "rope", name: "Rope" }, { id: "torch" }],
+			relationships: [{ id: "bond", initialDirection: "positive" }],
+		},
+		async update(patch) {
+			for (const [key, value] of Object.entries(patch))
+				this.system[key.slice(7)] = value;
+		},
+	};
+	game.actors = new Map([["hero", actor]]);
+	await flipDirection(actor.uuid, "rope", "backpack");
+	assert.equal(initialDirection(actor.uuid, "rope", "backpack"), "negative");
+	assert.equal(initialDirection(actor.uuid, "bond", "hero"), "positive");
+	assert.deepEqual(actor.system.backpackTags[1], { id: "torch" });
+	await flipDirection(actor.uuid, "rope", "backpack");
+	await flipDirection(actor.uuid, "bond", "hero");
+	assert.equal(actor.system.backpackTags[0].initialDirection, "positive");
+	assert.equal(actor.system.relationships[0].initialDirection, "negative");
+});
+
+test("story theme statuses and camp tags persist in their source documents", async () => {
+	game.user = gm;
+	const status = { id: "lost", values: [true, false] };
+	const item = {
+		type: "story", isOwner: true,
+		getFlag: () => ({ lost: status }),
+		async update(data) {
+			status.initialDirection = data["flags.litm-rn.storyStatuses.lost.initialDirection"];
+		},
+	};
+	game.items = new Map([["path", item]]);
+	values.set("storyStatuses", true);
+	await flipDirection("story-theme-path", "lost", "status");
+	assert.equal(status.initialDirection, "negative");
+	values.set("campSessions", { active: { party: {
+		fellowshipId: "party", campsite: { tags: [{ id: "fire" }] },
+	} } });
+	await flipDirection("camp", "fire", "tag");
+	assert.equal(initialDirection("camp", "fire", "tag"), "negative");
+	values.delete("campSessions");
+	values.delete("storyStatuses");
 });

@@ -4,12 +4,24 @@ import {
 	initialDirection,
 } from "../system/common-roll.js";
 
-/** A local starting direction shared by every visible copy of this tag. */
+/** One starting direction for every visible copy of this tag. */
 export class RollDirection extends HTMLElement {
 	static #visible = new Set();
 
 	/** Register the control for all tag lists, including cloned ribbon cards. */
 	static register() {
+		let pending = false;
+		const refresh = () => {
+			if (pending || !RollDirection.#visible.size) return;
+			pending = true;
+			requestAnimationFrame(() => {
+				pending = false;
+				for (const control of RollDirection.#visible) control.#refresh();
+			});
+		};
+		for (const event of ["updateActiveEffect", "updateActor", "updateItem",
+			"updateChatMessage", "updateJournalEntry", "litmStoryTagsUpdated"])
+			Hooks.on(event, refresh);
 		customElements.define("litm-roll-direction", RollDirection);
 		Handlebars.registerHelper(
 			"litmRollDirection",
@@ -39,12 +51,15 @@ export class RollDirection extends HTMLElement {
 	constructor() {
 		super();
 		this.addEventListener("dblclick", (event) => event.stopPropagation());
-		this.addEventListener("click", (event) => {
+		this.addEventListener("click", async (event) => {
 			event.stopPropagation();
 			const { source: ref, key: id, kind: type, hindering } = this.dataset;
-			flipDirection(ref, id, type, hindering === "true");
-			for (const control of RollDirection.#visible)
-				if (control.dataset.key === id) control.#refresh();
+			try {
+				await flipDirection(ref, id, type, hindering === "true");
+			} catch (error) {
+				console.error(error);
+				ui.notifications.error(error.message);
+			}
 		});
 	}
 

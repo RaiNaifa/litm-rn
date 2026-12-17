@@ -245,6 +245,29 @@ export class SharedStorage {
 		return store?.version === 1 ? store.storyProfiles.activeId : null;
 	}
 
+	/** Read one tag for a roll indicator without decoding every tag in the list. */
+	static readRollTag(source, id) {
+		const key = source.slice(6);
+		let data;
+		if (source.startsWith("scene:")) {
+			const scene = game.scenes?.get?.(key);
+			if (!scene) return;
+			const stored = scene.flags?.[SYSTEM_ID]?.[SCENE_FLAG];
+			if (stored?.version !== 1)
+				return this.readSceneConfig(scene).tags?.find(tag => tag.id === id);
+			data = stored.data;
+		} else {
+			const store = this.document?.flags?.[SYSTEM_ID]?.[STORE_FLAG];
+			if (store?.version !== 1)
+				return this.readStoryConfig(key).tags?.find(tag => tag.id === id);
+			const profile = store.storyProfiles.profiles.entries[sharedRecordKey(key)];
+			if (!profile || profile.deleted) return;
+			data = profile.value.data;
+		}
+		const record = data.tags?.entries?.[sharedRecordKey(id)];
+		return record && !record.deleted ? record.value : undefined;
+	}
+
 	/** Read a specific profile, or the currently active one. */
 	static readStoryConfig(profileId = null) {
 		const store = this.document?.flags?.[SYSTEM_ID]?.[STORE_FLAG];

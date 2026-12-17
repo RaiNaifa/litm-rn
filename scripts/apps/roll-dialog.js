@@ -2308,12 +2308,6 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 				!!direction &&
 				allowed.includes(tag.nextDirection);
 			tag.showBurn = direction === "positive" && allowed.includes("burned");
-			tag.enableState = this.#statesForType(
-				tag.type,
-				false,
-				tag.isHindering,
-				tag.isCrispy,
-			).state;
 		}
 
 		// ── Group tab warnings ──
@@ -2385,7 +2379,7 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			playerGroup: !game.user.isGM && this.actor.isOwner && !!groupRequest,
 			cancelGroupRequestId: gmGroup ? groupRequest?.id : null,
 			requestRoll: gmGroup
-				? !groupSelected.heroes.length && !groupSelected.fellowship.length
+				? !groupRequest?.id
 				: !flatSelectedTags.length &&
 					!Number(this._modifier) &&
 					!Number(this._might),
@@ -2740,7 +2734,10 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 			button.addEventListener("click", () => {
 				const tag = button.closest(".litm--roll-tag");
 				const { id, ref, selectionActorId, selectionKind } = tag.dataset;
-				const state = button.dataset.tagState;
+				// The starting direction may have changed since this row was rendered.
+				const state = button.dataset.tagState === "initial"
+					? initialDirection(ref, id, tag.dataset.tagType, tag.dataset.hindering === "true")
+					: button.dataset.tagState;
 				if (selectionKind === "common") {
 					void setCommonState(ref, id, state);
 				} else if (selectionKind === "gm") {
@@ -3158,7 +3155,9 @@ export class LitmRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 	/** Programmatic add (called from character sheet) */
 	addTag(tag, toBurn) {
 		const ref = tag.actorId === this.actorId ? this.actor.uuid : "fellowship";
-		const { state } = this.#statesForType(tag.type, toBurn, tag.isHindering);
+		const state = toBurn
+			? this.#statesForType(tag.type, true, tag.isHindering).state
+			: initialDirection(ref, tag.id, tag.type, tag.isHindering);
 		game.litm?.addTagToRoll?.(this.actorId, ref, tag.id, state);
 	}
 
