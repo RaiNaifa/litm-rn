@@ -75,8 +75,25 @@ test("13.0.1 shows Fixed notes", () => {
 		categories: RELEASE_NOTES["13.0.1"],
 	});
 	assert.match(html, /<h2>13\.0\.1<\/h2>/);
-	assert.match(html, /<h3>Fixed<\/h3>/);
+	assert.match(html, /<h3>Исправлено<\/h3>/);
 	assert.match(html, /Исправлен баг/);
+});
+
+test("release headings follow the note language", () => {
+	const note = { version: "13.1.1", categories: RELEASE_NOTES["13.1.1"] };
+	for (const [lang, expected] of [
+		["ru", ["Добавлено", "Изменено", "Исправлено"]],
+		["en", ["Added", "Changed", "Fixed"]],
+	]) {
+		globalThis.game = { i18n: { lang } };
+		assert.deepEqual(
+			Array.from(
+				renderReleaseNote(note).matchAll(/<h3>(.*?)<\/h3>/g),
+				(match) => match[1],
+			),
+			expected,
+		);
+	}
 });
 
 test("upgrading from 13.0.1 shows the new 13.0.2 fixes", () => {

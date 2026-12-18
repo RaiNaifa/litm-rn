@@ -4,15 +4,26 @@ import { RELEASE_NOTES } from "./release-notes-catalog.js";
 const SYSTEM_ID = "litm-rn";
 const FIRST_TRACKED_VERSION = "13.0.0";
 
+const RU_HEADINGS = new Map([
+	["Added", "Добавлено"],
+	["Changed", "Изменено"],
+	["Deprecated", "Устарело"],
+	["Removed", "Удалено"],
+	["Fixed", "Исправлено"],
+	["Security", "Безопасность"],
+]);
+
 /** Build the localized, escaped content for one version. */
 export function renderReleaseNote(note) {
 	const escapeHtml = foundry.utils.escapeHTML;
 	const language = game.i18n.lang === "ru" ? "ru" : "en";
+	const heading = (key) =>
+		language === "ru" ? (RU_HEADINGS.get(key) ?? key) : key;
 	const sections = Object.entries(note.categories ?? {})
 		.filter(([, changes]) => changes.length)
 		.map(
 			([category, changes]) =>
-				`<section><h3>${escapeHtml(category)}</h3><ul>${changes.map((change) => `<li>${escapeHtml(change[language] ?? change.en)}</li>`).join("")}</ul></section>`,
+				`<section><h3>${escapeHtml(heading(category))}</h3><ul>${changes.map((change) => `<li>${escapeHtml(change[language] ?? change.en)}</li>`).join("")}</ul></section>`,
 		)
 		.join("");
 	return `<section><h2>${escapeHtml(note.version)}</h2>${sections}</section>`;
